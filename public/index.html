@@ -14,6 +14,11 @@
             <p class="eyebrow">PUBG: BATTLEGROUNDS</p>
             <h1>아군에게 입힌 데미지 조회</h1>
           </div>
+          <fieldset class="shard-options">
+            <legend>서버</legend>
+            <label><input type="radio" name="shard" value="steam" form="searchForm" checked /> Steam</label>
+            <label><input type="radio" name="shard" value="kakao" form="searchForm" /> Kakao</label>
+          </fieldset>
           <form id="searchForm" class="search-form">
             <label for="playerName">플레이어 닉네임</label>
             <div class="search-row">
@@ -30,6 +35,11 @@
             <p class="eyebrow">PUBG: BATTLEGROUNDS</p>
             <h1>저격의심 플레이어 조회</h1>
           </div>
+          <fieldset class="shard-options">
+            <legend>서버</legend>
+            <label><input type="radio" name="shard" value="steam" form="sniperForm" checked /> Steam</label>
+            <label><input type="radio" name="shard" value="kakao" form="sniperForm" /> Kakao</label>
+          </fieldset>
           <form id="sniperForm" class="search-form">
             <div class="sniper-fields">
               <label>
@@ -50,21 +60,30 @@
         <section id="intro" class="intro-panel">
           <h2>분석 방식</h2>
           <p>
-            PUBG API에서 플레이어의 조회 가능한 최근 매치 ID를 가져온 뒤, 각 매치의 telemetry 로그를 확인합니다.
-            단순히 공식 총 데미지와 공격수단 합계를 비교하지 않고, 실제 피해자가 같은 팀원인지 직접 확인해서 아군 피해량을 계산합니다.
+            선택한 서버의 PUBG API에서 플레이어 매치 ID를 가져온 뒤, match 상세와 telemetry 로그를 확인합니다.
+            단순히 공식 총 데미지와 공격수단 합계 차이를 추정하지 않고, 각 피해 이벤트의 공격자와 피해자, 그리고 같은 팀 여부를 직접 확인해서 결과를 만듭니다.
           </p>
           <div class="intro-grid">
             <div>
-              <strong>아군 피해</strong>
-              <span>공격자가 검색 플레이어이고 피해자가 같은 팀에 있는 팀원인 데미지입니다.</span>
+              <strong>아군에게 입힌 데미지 조회</strong>
+              <span>
+                검색한 플레이어의 조회 가능한 매치를 불러온 뒤 각 매치의 팀 구성을 확인합니다.
+                telemetry에서 검색 플레이어가 attacker로 기록된 피해 이벤트만 살펴보고, 피해자가 같은 roster에 있는 팀원일 때만 아군 피해로 합산합니다.
+              </span>
             </div>
             <div>
-              <strong>본인 피해</strong>
-              <span>공격자와 피해자가 모두 검색 플레이어로 기록된 데미지입니다.</span>
+              <strong>아군 피해 타임라인</strong>
+              <span>
+                아군에게 피해를 준 시점과 공격수단, 가해 플레이어, 피해 플레이어를 시간순으로 표시합니다.
+                피해를 받은 팀원이 같은 매치에서 검색 플레이어에게 다시 입힌 피해가 있으면 같은 타임라인에 함께 보여줍니다.
+              </span>
             </div>
             <div>
-              <strong>전체 공격수단</strong>
-              <span>검색 플레이어가 attacker로 기록된 모든 피해 이벤트를 공격수단별로 합산합니다.</span>
+              <strong>저격의심 플레이어 조회</strong>
+              <span>
+                본인 닉네임과 저격 의심 닉네임의 match ID 목록을 각각 가져와 겹치는 매치를 찾습니다.
+                단, 두 플레이어가 같은 roster에 있었던 매치는 정상적인 팀 플레이로 보고 제외하며, 서로 다른 팀으로 같은 매치에 들어간 기록만 결과에 표시합니다.
+              </span>
             </div>
           </div>
         </section>
@@ -80,6 +99,11 @@
         </section>
         <section class="result-search-panel">
           <form id="resultSearchForm" class="search-form">
+            <fieldset class="shard-options">
+              <legend>서버</legend>
+              <label><input type="radio" name="shard" value="steam" checked /> Steam</label>
+              <label><input type="radio" name="shard" value="kakao" /> Kakao</label>
+            </fieldset>
             <label for="resultPlayerName">플레이어 닉네임</label>
             <div class="search-row">
               <input id="resultPlayerName" name="resultPlayerName" type="text" placeholder="예: PLAYERUNKNOWN, 대소문자 구별해서 입력해주세요" autocomplete="off" required />
@@ -106,6 +130,11 @@
             <p class="eyebrow">PUBG: BATTLEGROUNDS</p>
             <h1>저격의심 플레이어 조회</h1>
           </div>
+          <fieldset class="shard-options">
+            <legend>서버</legend>
+            <label><input type="radio" name="shard" value="steam" form="sniperResultForm" checked /> Steam</label>
+            <label><input type="radio" name="shard" value="kakao" form="sniperResultForm" /> Kakao</label>
+          </fieldset>
           <form id="sniperResultForm" class="search-form">
             <div class="sniper-fields sniper-result-fields">
               <label>

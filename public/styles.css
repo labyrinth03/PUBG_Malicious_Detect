@@ -37,13 +37,17 @@ body {
 
 .search-panel {
   display: grid;
-  grid-template-columns: 1fr minmax(320px, 520px);
+  grid-template-columns: minmax(300px, 1fr) auto minmax(320px, 520px);
   gap: 24px;
-  align-items: end;
+  align-items: center;
   padding: 28px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 8px;
+}
+
+.sniper-panel {
+  margin-top: 18px;
 }
 
 .eyebrow {
@@ -67,6 +71,46 @@ h1 {
   color: var(--muted);
   font-size: 14px;
   font-weight: 700;
+}
+
+.shard-options {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 10px 18px;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  align-self: start;
+  padding-top: 30px;
+}
+
+.shard-options legend {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.shard-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  transform: translateY(-8px);
+}
+
+.shard-options input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
 }
 
 .search-row {
@@ -95,14 +139,14 @@ h1 {
   width: 100%;
 }
 
-input,
+input:not([type="radio"]),
 button {
   height: 44px;
   border-radius: 8px;
   font: inherit;
 }
 
-input {
+input:not([type="radio"]) {
   min-width: 0;
   padding: 0 14px;
   border: 1px solid var(--line);
@@ -110,9 +154,13 @@ input {
   color: var(--text);
 }
 
-input:focus {
+input:not([type="radio"]):focus {
   border-color: var(--accent);
   outline: 3px solid rgba(15, 118, 110, 0.15);
+}
+
+input::placeholder {
+  font-weight: 400;
 }
 
 button {
@@ -281,7 +329,7 @@ button:disabled {
 }
 
 .intro-panel p {
-  max-width: 860px;
+  max-width: none;
   margin: 0;
   color: var(--muted);
   line-height: 1.7;

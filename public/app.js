@@ -114,6 +114,16 @@ function escapeHtml(value) {
     .replaceAll("'", "&#039;");
 }
 
+function getSelectedShard(targetForm) {
+  return new FormData(targetForm).get("shard") || "steam";
+}
+
+function setSelectedShard(targetForm, shard) {
+  const value = shard || "steam";
+  const option = targetForm.querySelector(`input[name="shard"][value="${value}"]`);
+  if (option) option.checked = true;
+}
+
 function renderSummary(data) {
   summaryBox.innerHTML = `
     <div>
@@ -126,7 +136,7 @@ function renderSummary(data) {
     </div>
     <div>
       <strong>${escapeHtml(data.playerName)}</strong>
-      <span>검색 플레이어</span>
+      <span>검색 플레이어 · ${escapeHtml(data.shard.toUpperCase())}</span>
     </div>
   `;
 }
@@ -152,11 +162,11 @@ function renderSniperResults(data) {
       </div>
       <div>
         <strong>${data.playerScannedMatches} <small>(${escapeHtml(data.playerMatchRange.label)})</small></strong>
-        <span>${escapeHtml(data.playerName)} 조회 매치</span>
+        <span>${escapeHtml(data.playerName)} 조회 매치 · ${escapeHtml(data.shard.toUpperCase())}</span>
       </div>
       <div>
         <strong>${data.suspectScannedMatches} <small>(${escapeHtml(data.suspectMatchRange.label)})</small></strong>
-        <span>${escapeHtml(data.suspectName)} 조회 매치</span>
+        <span>${escapeHtml(data.suspectName)} 조회 매치 · ${escapeHtml(data.shard.toUpperCase())}</span>
       </div>
     </div>
     <div class="sniper-list">
@@ -333,7 +343,7 @@ function renderMatches(matches) {
     .join("");
 }
 
-async function runTeamkillSearch(playerName, options) {
+async function runTeamkillSearch(playerName, shard, options) {
   if (!playerName) return;
 
   options.submitButton.disabled = true;
@@ -349,7 +359,8 @@ async function runTeamkillSearch(playerName, options) {
   options.setStatus("조회 중입니다. 시간이 다소 오래 걸릴 수 있습니다.");
 
   try {
-    const response = await fetch(`/api/teamkills/${encodeURIComponent(playerName)}`);
+    const params = new URLSearchParams({ shard });
+    const response = await fetch(`/api/teamkills/${encodeURIComponent(playerName)}?${params.toString()}`);
     const data = await response.json();
 
     if (!response.ok) {
@@ -359,6 +370,7 @@ async function runTeamkillSearch(playerName, options) {
     options.clearStatus();
     renderSummary(data);
     resultPlayerInput.value = data.playerName;
+    setSelectedShard(resultSearchForm, data.shard);
     currentMatches = data.matches;
     currentPage = 1;
     expandedMatchIds.clear();
@@ -383,7 +395,7 @@ async function runTeamkillSearch(playerName, options) {
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
 
-  await runTeamkillSearch(input.value.trim(), {
+  await runTeamkillSearch(input.value.trim(), getSelectedShard(form), {
     submitButton,
     setStatus,
     clearStatus,
@@ -394,7 +406,7 @@ form.addEventListener("submit", async (event) => {
 resultSearchForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
-  await runTeamkillSearch(resultPlayerInput.value.trim(), {
+  await runTeamkillSearch(resultPlayerInput.value.trim(), getSelectedShard(resultSearchForm), {
     submitButton: resultSubmitButton,
     setStatus: setResultStatus,
     clearStatus: clearResultStatus,
@@ -402,7 +414,7 @@ resultSearchForm.addEventListener("submit", async (event) => {
   });
 });
 
-async function runSniperSearch(playerName, suspectName, options) {
+async function runSniperSearch(playerName, suspectName, shard, options) {
   if (!playerName || !suspectName) return;
 
   options.submitButton.disabled = true;
@@ -413,7 +425,7 @@ async function runSniperSearch(playerName, suspectName, options) {
   options.setStatus("두 플레이어의 조회 가능한 매치 ID를 비교 중입니다.");
 
   try {
-    const params = new URLSearchParams({ playerName, suspectName });
+    const params = new URLSearchParams({ playerName, suspectName, shard });
     const response = await fetch(`/api/sniper-check?${params.toString()}`);
     const data = await response.json();
 
@@ -426,6 +438,7 @@ async function runSniperSearch(playerName, suspectName, options) {
     renderSniperResults(data);
     resultMyPlayerInput.value = data.playerName;
     resultSuspectPlayerInput.value = data.suspectName;
+    setSelectedShard(sniperResultForm, data.shard);
     homeView.hidden = true;
     resultsView.hidden = true;
     sniperView.hidden = false;
@@ -441,7 +454,7 @@ async function runSniperSearch(playerName, suspectName, options) {
 sniperForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
-  await runSniperSearch(myPlayerInput.value.trim(), suspectPlayerInput.value.trim(), {
+  await runSniperSearch(myPlayerInput.value.trim(), suspectPlayerInput.value.trim(), getSelectedShard(sniperForm), {
     submitButton: sniperSubmitButton,
     setStatus: setSniperStatus,
     clearStatus: clearSniperStatus,
@@ -452,7 +465,7 @@ sniperForm.addEventListener("submit", async (event) => {
 sniperResultForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
-  await runSniperSearch(resultMyPlayerInput.value.trim(), resultSuspectPlayerInput.value.trim(), {
+  await runSniperSearch(resultMyPlayerInput.value.trim(), resultSuspectPlayerInput.value.trim(), getSelectedShard(sniperResultForm), {
     submitButton: sniperResultSubmitButton,
     setStatus: setSniperResultStatus,
     clearStatus: clearSniperResultStatus,

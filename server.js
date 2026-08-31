@@ -19,6 +19,7 @@ const MAX_ANALYSIS_CACHE_ENTRIES = 3000;
 const matchCache = new Map();
 const telemetryCache = new Map();
 const analysisCache = new Map();
+const ALLOWED_SHARDS = new Set(["steam", "kakao"]);
 
 app.use(express.static(path.join(__dirname, "public")));
 
@@ -30,6 +31,11 @@ function cachePromise(cache, key, promise, maxEntries) {
   cache.set(key, promise);
   promise.catch(() => cache.delete(key));
   return promise;
+}
+
+function normalizeShard(value) {
+  const shard = String(value || "steam").toLowerCase();
+  return ALLOWED_SHARDS.has(shard) ? shard : "steam";
 }
 
 function modeText(matchType) {
@@ -72,7 +78,7 @@ function formatMatchDate(dateValue) {
   });
 }
 
-async function getMatchDateRange(matchIds) {
+async function getMatchDateRange(shard, matchIds) {
   if (matchIds.length === 0) {
     return { oldestDate: null, newestDate: null, label: "날짜 없음" };
   }
@@ -80,8 +86,8 @@ async function getMatchDateRange(matchIds) {
   const newestMatchId = matchIds[0];
   const oldestMatchId = matchIds[matchIds.length - 1];
   const [newestMatch, oldestMatch] = await Promise.all([
-    fetchMatch(newestMatchId),
-    newestMatchId === oldestMatchId ? null : fetchMatch(oldestMatchId),
+    fetchMatch(shard, newestMatchId),
+    newestMatchId === oldestMatchId ? null : fetchMatch(shard, oldestMatchId),
   ]);
 
   const newestDate = newestMatch?.data?.attributes?.createdAt || null;
@@ -123,19 +129,20 @@ async function pubgFetch(url) {
   return response.json();
 }
 
-async function fetchPlayer(playerName) {
+async function fetchPlayer(shard, playerName) {
   const encodedName = encodeURIComponent(playerName);
-  const data = await pubgFetch(`https://api.pubg.com/shards/steam/players?filter[playerNames]=${encodedName}`);
+  const data = await pubgFetch(`https://api.pubg.com/shards/${shard}/players?filter[playerNames]=${encodedName}`);
   return data.data?.[0] || null;
 }
 
-async function fetchMatch(matchId) {
-  if (matchCache.has(matchId)) return matchCache.get(matchId);
+async function fetchMatch(shard, matchId) {
+  const cacheKey = `${shard}:${matchId}`;
+  if (matchCache.has(cacheKey)) return matchCache.get(cacheKey);
 
   return cachePromise(
     matchCache,
-    matchId,
-    pubgFetch(`https://api.pubg.com/shards/steam/matches/${matchId}`),
+    cacheKey,
+    pubgFetch(`https://api.pubg.com/shards/${shard}/matches/${matchId}`),
     MAX_MATCH_CACHE_ENTRIES
   );
 }
@@ -176,20 +183,20 @@ async function mapWithConcurrency(items, limit, mapper) {
   return results;
 }
 
-async function analyzeMatch(matchId, playerId, playerName) {
-  const cacheKey = `${playerId}:${matchId}`;
+async function analyzeMatch(shard, matchId, playerId, playerName) {
+  const cacheKey = `${shard}:${playerId}:${matchId}`;
   if (analysisCache.has(cacheKey)) return analysisCache.get(cacheKey);
 
   return cachePromise(
     analysisCache,
     cacheKey,
-    analyzeMatchUncached(matchId, playerId, playerName),
+    analyzeMatchUncached(shard, matchId, playerId, playerName),
     MAX_ANALYSIS_CACHE_ENTRIES
   );
 }
 
-async function analyzeMatchUncached(matchId, playerId, playerName) {
-  const matchData = await fetchMatch(matchId);
+async function analyzeMatchUncached(shard, matchId, playerId, playerName) {
+  const matchData = await fetchMatch(shard, matchId);
   if (!matchData?.data || !matchData?.included) return null;
 
   const participants = matchData.included.filter((item) => item.type === "participant");
@@ -321,22 +328,24 @@ app.get("/api/teamkills/:playerName", async (req, res) => {
   }
 
   const playerName = req.params.playerName.trim();
+  const shard = normalizeShard(req.query.shard);
   if (!playerName) {
     return res.status(400).json({ error: "플레이어 닉네임을 입력해주세요." });
   }
 
   try {
-    const player = await fetchPlayer(playerName);
+    const player = await fetchPlayer(shard, playerName);
     if (!player) {
       return res.status(404).json({ error: `${playerName} 플레이어를 찾을 수 없습니다.` });
     }
 
     const matchIds = player.relationships?.matches?.data?.map((match) => match.id) || [];
-    const results = (await mapWithConcurrency(matchIds, 6, (matchId) => analyzeMatch(matchId, player.id, player.attributes.name)))
+    const results = (await mapWithConcurrency(matchIds, 6, (matchId) => analyzeMatch(shard, matchId, player.id, player.attributes.name)))
       .filter(Boolean);
 
     res.json({
       playerName: player.attributes.name,
+      shard,
       scannedMatches: matchIds.length,
       teamKillMatches: results.length,
       matches: results,
@@ -354,6 +363,7 @@ app.get("/api/sniper-check", async (req, res) => {
 
   const playerName = String(req.query.playerName || "").trim();
   const suspectName = String(req.query.suspectName || "").trim();
+  const shard = normalizeShard(req.query.shard);
 
   if (!playerName || !suspectName) {
     return res.status(400).json({ error: "본인 닉네임과 저격 의심 닉네임을 모두 입력해주세요." });
@@ -361,8 +371,8 @@ app.get("/api/sniper-check", async (req, res) => {
 
   try {
     const [player, suspect] = await Promise.all([
-      fetchPlayer(playerName),
-      fetchPlayer(suspectName),
+      fetchPlayer(shard, playerName),
+      fetchPlayer(shard, suspectName),
     ]);
 
     if (!player) {
@@ -378,12 +388,12 @@ app.get("/api/sniper-check", async (req, res) => {
     const suspectMatchIdSet = new Set(suspectMatchIds);
     const commonMatchIds = playerMatchIds.filter((matchId) => suspectMatchIdSet.has(matchId));
     const [playerMatchRange, suspectMatchRange] = await Promise.all([
-      getMatchDateRange(playerMatchIds),
-      getMatchDateRange(suspectMatchIds),
+      getMatchDateRange(shard, playerMatchIds),
+      getMatchDateRange(shard, suspectMatchIds),
     ]);
 
     const commonMatches = (await mapWithConcurrency(commonMatchIds, 6, async (matchId) => {
-      const matchData = await fetchMatch(matchId);
+      const matchData = await fetchMatch(shard, matchId);
       if (!matchData?.data?.attributes || !matchData?.included) return null;
 
       const playerParticipant = findParticipantByPlayerId(matchData, player.id);
@@ -407,6 +417,7 @@ app.get("/api/sniper-check", async (req, res) => {
     res.json({
       playerName: player.attributes.name,
       suspectName: suspect.attributes.name,
+      shard,
       playerScannedMatches: playerMatchIds.length,
       suspectScannedMatches: suspectMatchIds.length,
       playerMatchRange,

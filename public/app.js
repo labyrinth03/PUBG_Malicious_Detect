@@ -15,8 +15,6 @@ const sniperResultsBox = document.querySelector("#sniperResults");
 const homeView = document.querySelector("#homeView");
 const sniperView = document.querySelector("#sniperView");
 const sniperPanel = document.querySelector(".sniper-panel");
-const backFromDamageButton = document.querySelector("#backFromDamageButton");
-const backFromSniperButton = document.querySelector("#backFromSniperButton");
 const statusBox = document.querySelector("#status");
 const introBox = document.querySelector("#intro");
 const resultsView = document.querySelector("#resultsView");
@@ -30,6 +28,7 @@ const sniperResultSubmitButton = sniperResultForm.querySelector("button");
 const pageSize = 10;
 let currentMatches = [];
 let currentPage = 1;
+let currentFailedMatches = 0;
 const expandedMatchIds = new Set();
 
 function setStatus(message, type = "info") {
@@ -80,18 +79,6 @@ function clearSniperResultStatus() {
   sniperResultStatusBox.className = "status";
 }
 
-function showHomeView() {
-  resultsView.hidden = true;
-  sniperView.hidden = true;
-  homeView.hidden = false;
-  sniperPanel.hidden = false;
-  introBox.hidden = false;
-  clearStatus();
-  clearResultStatus();
-  clearSniperStatus();
-  clearSniperResultStatus();
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
 
 function formatSurvival(seconds) {
   const minutes = Math.floor(seconds / 60);
@@ -127,16 +114,16 @@ function setSelectedShard(targetForm, shard) {
 function renderSummary(data) {
   summaryBox.innerHTML = `
     <div>
-      <strong>${data.scannedMatches}</strong>
-      <span>조회 가능한 최근 매치</span>
+      <strong>${escapeHtml(data.playerName)}</strong>
+      <span class="summary-label">검색 플레이어 · ${escapeHtml(data.shard.toUpperCase())}</span>
+    </div>
+    <div class="total-matches-summary">
+      <strong>${data.totalMatches}</strong>
+      <span class="summary-label">전체 ${data.totalMatches} 매치 조회</span>
     </div>
     <div>
       <strong>${data.teamKillMatches}</strong>
-      <span>아군에게 입힌 데미지 감지 매치</span>
-    </div>
-    <div>
-      <strong>${escapeHtml(data.playerName)}</strong>
-      <span>검색 플레이어 · ${escapeHtml(data.shard.toUpperCase())}</span>
+      <span class="summary-label">아군에게 데미지를 입힌 매치</span>
     </div>
   `;
 }
@@ -155,6 +142,7 @@ function renderSniperResults(data) {
     .join("");
 
   sniperResultsBox.innerHTML = `
+    <p class="detail-note">공통 매치 후보 ${data.commonCandidateMatches}개 중 ${data.analyzedCommonMatches}개 분석 성공 · ${data.failedMatches}개 실패. 같은 팀 경기는 제외합니다.</p>
     <div class="sniper-summary">
       <div>
         <strong>${data.commonMatchCount}</strong>
@@ -170,7 +158,7 @@ function renderSniperResults(data) {
       </div>
     </div>
     <div class="sniper-list">
-      ${matches || `<div class="empty">두 플레이어가 같이 들어간 매치가 없습니다.</div>`}
+      ${matches || `<div class="empty">${data.failedMatches > 0 ? "일부 매치 분석에 실패했습니다. 분석에 성공한 매치에서는 서로 다른 팀으로 참가한 기록이 없습니다." : "분석한 매치에서 서로 다른 팀으로 참가한 기록이 없습니다."}</div>`}
     </div>
   `;
 }
@@ -215,7 +203,7 @@ function renderCurrentPage() {
 
 function renderMatches(matches) {
   if (matches.length === 0) {
-    resultsBox.innerHTML = `<div class="empty">아군 공격 데미지가 감지된 매치가 없습니다.</div>`;
+    resultsBox.innerHTML = `<div class="empty">${currentFailedMatches > 0 ? "일부 매치 분석에 실패했습니다. 분석에 성공한 매치에서는 아군 피해가 발견되지 않았습니다." : "분석한 매치에서 아군 피해가 발견되지 않았습니다."}</div>`;
     return;
   }
 
@@ -273,12 +261,12 @@ function renderMatches(matches) {
           </li>
         `)
         .join("");
-      const damageFormula = `${match.officialDamage.toFixed(1)} + ${match.selfDamage.toFixed(1)} + <span class="danger-value">${match.teamKillDamage.toFixed(1)}</span> = ${match.totalWeaponDamage.toFixed(1)}`;
+      const damageComparison = `공식 적 피해 + 자기 피해 + 아군 피해: ${match.accountedDamage.toFixed(1)} / telemetry 합계: ${match.totalWeaponDamage.toFixed(1)} / 차이(telemetry − 합산): ${match.damageDifference.toFixed(1)}`;
       const isExpanded = expandedMatchIds.has(match.matchId);
       const damagedTeammates = [...new Set(match.teamDamageDetails.map((item) => item.victimName))].map(escapeHtml).join(", ");
-      const teammateReturnDamage = match.teammateReturnDamageDetails.reduce((sum, item) => sum + item.damage, 0);
+      const teammateReturnDamage = match.teammateReturnDamage;
       const teammateReturnBadge = teammateReturnDamage > 0
-        ? `<div class="damage-badge received-damage-badge">아군에게 입은 데미지 ${teammateReturnDamage.toFixed(1)}</div>`
+        ? `<div class="damage-badge received-damage-badge">공격 이후 받은 피해 ${match.teammateReturnDamage.toFixed(1)}</div>`
         : "";
 
       return `
@@ -291,9 +279,9 @@ function renderMatches(matches) {
               </div>
             </div>
             <div class="match-preview-stats">
-              <div class="damaged-teammates"><strong>피해입은 아군 :</strong> ${damagedTeammates}</div>
+              <div class="damaged-teammates"><strong>피해 입은 아군 :</strong> ${damagedTeammates}</div>
               <div class="preview-badges">
-                <div class="damage-badge">아군에게 입힌 데미지 ${match.teamKillDamage.toFixed(1)}</div>
+                <div class="damage-badge">아군에게 입힌 데미지 : ${match.teamKillDamage.toFixed(1)}</div>
                 ${teammateReturnBadge}
               </div>
             </div>
@@ -308,7 +296,7 @@ function renderMatches(matches) {
                 <div><dt>적에게 입힌 데미지</dt><dd>${match.officialDamage.toFixed(1)}</dd></div>
                 <div><dt>본인에게 입힌 데미지</dt><dd>${match.selfDamage.toFixed(1)}</dd></div>
                 <div><dt>아군에게 입힌 데미지</dt><dd><span class="danger-value">${match.teamKillDamage.toFixed(1)}</span></dd></div>
-                <div><dt>전체 공격수단 합계</dt><dd>${damageFormula}</dd></div>
+                <div><dt>전체 공격수단 합계</dt><dd>${damageComparison}</dd></div>
               </dl>
               <div class="weapon-columns">
                 <div>
@@ -327,6 +315,7 @@ function renderMatches(matches) {
             </div>
             <section class="team-damage-detail">
               <h3 class="match-title">아군 피해 타임라인</h3>
+              <p class="detail-note">받은 피해는 해당 팀원에게 처음 피해를 준 시각 이후의 기록만 포함합니다. 고의성이나 보복 여부를 판정하지 않습니다.</p>
               <div class="team-damage-grid">
                 <div class="team-damage-header">시간</div>
                 <div class="team-damage-header">가해 플레이어</div>
@@ -372,8 +361,10 @@ async function runTeamkillSearch(playerName, shard, options) {
     resultPlayerInput.value = data.playerName;
     setSelectedShard(resultSearchForm, data.shard);
     currentMatches = data.matches;
+    currentFailedMatches = data.failedMatches;
     currentPage = 1;
     expandedMatchIds.clear();
+    document.body.classList.add("results-page");
     homeView.hidden = true;
     sniperView.hidden = true;
     resultsView.hidden = false;
@@ -439,6 +430,7 @@ async function runSniperSearch(playerName, suspectName, shard, options) {
     resultMyPlayerInput.value = data.playerName;
     resultSuspectPlayerInput.value = data.suspectName;
     setSelectedShard(sniperResultForm, data.shard);
+    document.body.classList.add("results-page");
     homeView.hidden = true;
     resultsView.hidden = true;
     sniperView.hidden = false;
@@ -471,14 +463,6 @@ sniperResultForm.addEventListener("submit", async (event) => {
     clearStatus: clearSniperResultStatus,
     hideSniperView: false,
   });
-});
-
-backFromDamageButton.addEventListener("click", () => {
-  showHomeView();
-});
-
-backFromSniperButton.addEventListener("click", () => {
-  showHomeView();
 });
 
 paginationBox.addEventListener("click", (event) => {

@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { analyzeMatchData } from "../analysis.js";
+
+export function fixture() {
+  const participant = (name) => ({
+    type: "participant", id: name,
+    attributes: { stats: { playerId: `account.${name}`, name, damageDealt: name === "A" ? 100 : 0 } },
+  });
+  return {
+    data: { attributes: { createdAt: "2026-10-20T00:00:00Z", gameMode: "squad-fpp", mapName: "Baltic_Main", matchType: "official" } },
+    included: [
+      ...["A", "B", "C", "Enemy"].map(participant),
+      { type: "roster", id: "team", relationships: { participants: { data: ["A", "B", "C"].map((id) => ({ id })) } } },
+      { type: "roster", id: "enemy", relationships: { participants: { data: [{ id: "Enemy" }] } } },
+      { type: "asset", attributes: { URL: "https://telemetry.test/match" } },
+    ],
+  };
+}
+
+function damage(attacker, victim, amount, milliseconds) {
+  return {
+    _T: "LogPlayerTakeDamage", _D: new Date(Date.parse("2026-10-20T00:00:00Z") + milliseconds).toISOString(),
+    attacker: { name: attacker }, victim: { name: victim }, damage: amount, damageCauserName: "WeapHK416_C",
+  };
+}
+const analyze = (events, match = fixture()) => analyzeMatchData(match, "match", "account.A", "A", async () => events);
+
+test("separates enemy, self and friendly damage; uses gameMode for an undersized squad", async () => {
+  const result = await analyze([damage("A", "Enemy", 100, 1000), damage("A", "A", 5, 2000), damage("A", "B", 20, 3000)]);
+  assert.equal(result.teamKillDamage, 20);
+  assert.equal(result.selfDamage, 5);
+  assert.equal(result.totalWeaponDamage, 125);
+  assert.equal(result.damageDifference, 0);
+  assert.equal(result.teamType, "스쿼드");
+  assert.equal(result.teamDamageDetails.length, 1);
+});
+
+test("only counts strictly later damage per victim, regardless of telemetry order and within one second", async () => {
+  const result = await analyze([
+    damage("B", "A", 4, 1500), damage("B", "A", 9, 500),
+    damage("C", "A", 8, 2000), damage("A", "B", 10, 1200),
+    damage("B", "A", 6, 1200), damage("A", "C", 10, 3000),
+    damage("C", "A", 3, 4000),
+  ]);
+  assert.equal(result.teammateReturnDamage, 7);
+  assert.deepEqual(result.teammateReturnDamageDetails.map((item) => item.damage), [4, 3]);
+});
+
+test("valid no-friendly-damage match is distinct from unavailable analysis", async () => {
+  assert.equal(await analyze([damage("A", "Enemy", 100, 1000)]), null);
+  const noAsset = fixture();
+  noAsset.included = noAsset.included.filter((item) => item.type !== "asset");
+  await assert.rejects(analyze([], noAsset), /Telemetry URL/);
+  await assert.rejects(analyze([]), /Telemetry 데이터/);
+  const noRoster = fixture();
+  noRoster.included = noRoster.included.filter((item) => item.type !== "roster");
+  await assert.rejects(analyze([], noRoster), /팀 데이터/);
+});
+
+test("reports a discrepancy instead of assuming official and telemetry totals are equal", async () => {
+  const result = await analyze([damage("A", "Enemy", 90, 1000), damage("A", "B", 10, 2000)]);
+  assert.equal(result.accountedDamage, 110);
+  assert.equal(result.totalWeaponDamage, 100);
+  assert.equal(result.damageDifference, -10);
+});

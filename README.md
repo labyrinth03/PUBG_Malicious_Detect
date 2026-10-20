@@ -15,6 +15,8 @@ PUBG: BATTLEGROUNDS 전적 telemetry를 기반으로 아군에게 입힌 데미�
 - 저격 의심 조회 시 같은 팀으로 플레이한 매치는 제외
 - 서버 실행 중 match 상세, telemetry, 분석 결과 메모리 캐시
 
+<img width="1189" height="855" alt="image" src="https://github.com/user-attachments/assets/82af87a8-d030-49ae-8f53-7ad531a39f34" />
+
 ## 분석 방식
 
 ### 아군에게 입힌 데미지 조회

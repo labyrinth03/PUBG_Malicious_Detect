@@ -31,11 +31,15 @@ PUBG: BATTLEGROUNDS 전적 telemetry를 기반으로 아군에게 입힌 데미�
 
 검색 플레이어가 해당 아군에게 처음 피해를 준 시각보다 나중에 받은 피해만 같은 타임라인에 표시합니다. 원본 이벤트 시각을 비교하므로 로그 배열 순서에 의존하지 않으며, 같은 시각의 이벤트는 이후 피해에 포함하지 않습니다. 표시용 시간은 초 단위입니다. 이 시간 순서만으로 보복 의도를 판단하지는 않습니다.
 
+<img width="1200" height="956" alt="teamkill" src="https://github.com/user-attachments/assets/3f6756cc-f1a5-45c6-a33f-aa5641c78923" />
+
 ### 저격 의심 조회
 
 본인 닉네임과 저격 의심 닉네임의 match ID 목록을 각각 가져와 겹치는 match ID를 찾습니다.
 
 겹치는 매치라도 두 플레이어가 같은 roster에 있으면 제외합니다. 결과에는 서로 다른 팀으로 같은 매치에 들어간 기록만 표시합니다.
+
+<img width="1176" height="703" alt="sniping" src="https://github.com/user-attachments/assets/34955354-cc82-42fb-91e4-0bb253d22666" />
 
 ## 결과 신뢰성과 오류 처리
 

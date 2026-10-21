@@ -102,9 +102,23 @@ http://localhost:3000
 
 ## 배포 참고
 
-Express 서버가 필요한 웹사이트이므로 정적 호스팅만으로는 동작하지 않습니다. Render 같은 Node.js 서버 실행이 가능한 호스팅을 사용하는 것이 좋습니다.
+### Vercel
 
-배포 환경에도 `PUBG_API_KEY` 환경변수를 반드시 설정해야 합니다.
+`server.js`가 Express 앱을 기본 내보내기로 제공하므로 Vercel의 Express 자동 감지를 사용할 수 있습니다. 별도의 빌드 과정이나 `vercel.json`은 필요하지 않습니다. 로컬에서는 기존처럼 `npm start`로 실행합니다.
+
+1. Vercel에 GitHub 계정으로 로그인하고 **Add New → Project**를 선택합니다.
+2. `labyrinth03/PUBG_Malicious_Detect` 저장소를 Import합니다.
+3. Framework Preset이 **Express**인지 확인합니다. Root Directory는 저장소 루트로 두고 Build Command와 Output Directory는 기본값을 유지합니다.
+4. Environment Variables에 `PUBG_API_KEY`를 추가합니다. 배포할 환경(Production, 필요하면 Preview)에도 적용합니다. `PORT`는 등록하지 않아도 됩니다.
+5. Deploy 후 발급된 주소에서 홈 화면과 실제 플레이어 검색을 확인합니다.
+
+환경변수를 나중에 추가하거나 변경했다면 Redeploy해야 적용됩니다. 저장소를 연결한 뒤에는 기본적으로 `main` 푸시 시 자동으로 재배포됩니다.
+
+화면·CSS·JavaScript는 `public/`에서 제공하고, `/api/` 요청은 Express 앱에서 처리합니다. `.env` 파일이나 API 키를 GitHub에 올리지 않습니다.
+
+Vercel에서는 서버 인스턴스가 여러 개 생성되거나 종료될 수 있으므로 메모리 캐시는 영구 보관되거나 모든 인스턴스에 공유되지 않습니다. 동시 요청 제한 역시 인스턴스 단위입니다. 많은 매치를 분석하면 실행 시간·메모리 한도에 영향을 받을 수 있으므로 배포 후 실제 조회를 확인해야 합니다.
+
+[Vercel 공식 Express 배포 안내](https://vercel.com/docs/frameworks/backend/express)
 
 ## 기술 스택
 

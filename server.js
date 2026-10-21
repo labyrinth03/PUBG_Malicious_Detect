@@ -309,9 +309,12 @@ export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch
   return app;
 }
 
+const app = createApp();
+export default app;
+
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   const PORT = process.env.PORT || 3000;
-  createApp().listen(PORT, () => {
+  app.listen(PORT, () => {
     console.log(`Teamkill website is running at http://localhost:${PORT}`);
   });
 }

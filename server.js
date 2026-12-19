@@ -15,12 +15,13 @@ dotenv.config();
 export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch } = {}) {
   const PUBG_API_KEY = apiKey;
   const app = express();
-  const requestJson = createJsonRequester(fetchImpl);
+  // Match and telemetry requests are not subject to PUBG's API key rate limit.
+  // Allow more concurrent downloads so a recent match history is analyzed faster.
+  const requestJson = createJsonRequester(fetchImpl, { limit: 12 });
   const MAX_MATCH_CACHE_ENTRIES = 1000;
-  const MAX_TELEMETRY_CACHE_ENTRIES = 40;
   const MAX_ANALYSIS_CACHE_ENTRIES = 3000;
   const matchCache = new Map();
-  const telemetryCache = new Map();
+  const telemetryRequests = new Map();
   const analysisCache = new Map();
   const ALLOWED_SHARDS = new Set(["steam", "kakao"]);
 
@@ -76,7 +77,7 @@ export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch
       return { oldestDate: null, newestDate: null, label: "날짜 없음" };
     }
 
-    const outcomes = await mapWithConcurrency(matchIds, 6, async (id) => {
+    const outcomes = await mapWithConcurrency(matchIds, 12, async (id) => {
       const match = await fetchMatch(shard, id);
       const timestamp = Date.parse(match?.data?.attributes?.createdAt);
       if (!Number.isFinite(timestamp)) throw new Error("매치 시간 누락");
@@ -141,11 +142,15 @@ export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch
   }
 
   async function fetchTelemetry(telemetryURL) {
-    if (telemetryCache.has(telemetryURL)) return telemetryCache.get(telemetryURL);
+    if (telemetryRequests.has(telemetryURL)) return telemetryRequests.get(telemetryURL);
 
     const telemetryPromise = requestJson(telemetryURL);
-
-    return cachePromise(telemetryCache, telemetryURL, telemetryPromise, MAX_TELEMETRY_CACHE_ENTRIES);
+    telemetryRequests.set(telemetryURL, telemetryPromise);
+    try {
+      return await telemetryPromise;
+    } finally {
+      if (telemetryRequests.get(telemetryURL) === telemetryPromise) telemetryRequests.delete(telemetryURL);
+    }
   }
 
   async function mapWithConcurrency(items, limit, mapper) {
@@ -204,7 +209,7 @@ export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch
       }
 
       const matchIds = player.relationships?.matches?.data?.map((match) => match.id) || [];
-      const outcomes = await mapWithConcurrency(matchIds, 6, (matchId) => analyzeMatch(shard, matchId, player.id, player.attributes.name));
+      const outcomes = await mapWithConcurrency(matchIds, 12, (matchId) => analyzeMatch(shard, matchId, player.id, player.attributes.name));
       const results = outcomes.filter((item) => item.status === "fulfilled").map((item) => item.value).filter(Boolean);
       const failedMatchIds = outcomes.filter((item) => item.status === "rejected").map((item) => item.matchId);
 
@@ -260,7 +265,7 @@ export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch
         getMatchDateRange(shard, suspectMatchIds).catch(() => ({ label: "기간 확인 실패" })),
       ]);
 
-      const commonOutcomes = await mapWithConcurrency(commonMatchIds, 6, async (matchId) => {
+      const commonOutcomes = await mapWithConcurrency(commonMatchIds, 12, async (matchId) => {
         const matchData = await fetchMatch(shard, matchId);
         if (!matchData?.data?.attributes || !matchData?.included) throw new Error("매치 데이터 누락");
 

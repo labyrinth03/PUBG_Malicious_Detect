@@ -29,6 +29,7 @@ const pageSize = 10;
 let currentMatches = [];
 let currentPage = 1;
 let currentFailedMatches = 0;
+let currentTotalMatches = 0;
 const expandedMatchIds = new Set();
 
 function setStatus(message, type = "info") {
@@ -203,6 +204,10 @@ function renderCurrentPage() {
 
 function renderMatches(matches) {
   if (matches.length === 0) {
+    if (currentTotalMatches === 0) {
+      resultsBox.innerHTML = `<div class="empty">선택한 서버에서 PUBG API가 제공하는 최근 매치 기록이 없습니다. 닉네임과 서버를 확인해주세요. 조회 가능한 매치 목록은 최근 14일 기록으로 제한됩니다.</div>`;
+      return;
+    }
     resultsBox.innerHTML = `<div class="empty">${currentFailedMatches > 0 ? "일부 매치 분석에 실패했습니다. 분석에 성공한 매치에서는 아군 피해가 발견되지 않았습니다." : "분석한 매치에서 아군 피해가 발견되지 않았습니다."}</div>`;
     return;
   }
@@ -362,6 +367,7 @@ async function runTeamkillSearch(playerName, shard, options) {
     setSelectedShard(resultSearchForm, data.shard);
     currentMatches = data.matches;
     currentFailedMatches = data.failedMatches;
+    currentTotalMatches = data.totalMatches;
     currentPage = 1;
     expandedMatchIds.clear();
     document.body.classList.add("results-page");

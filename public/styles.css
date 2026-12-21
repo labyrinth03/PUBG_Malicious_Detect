@@ -902,20 +902,6 @@ nav a:hover {
   0%,100% { box-shadow:0 2px 8px #0008 }
   45% { box-shadow:0 0 0 10px #278bffaa,0 0 22px #1677ff }
 }
-.replay-event-caption {
-  position:absolute;
-  right:10px;
-  bottom:10px;
-  left:10px;
-  width:max-content;
-  max-width:calc(100% - 20px);
-  padding:7px 11px;
-  border:1px solid #ffffff24;
-  border-radius:5px;
-  background:#101419d9;
-  color:#f3f5f7;
-  font-size:12px
-}
 .replay-zoom-controls {
   position:absolute;
   top:10px;

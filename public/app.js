@@ -153,7 +153,6 @@ function renderMatchReplay(match) {
           <div class="replay-markers">${markers}</div>
         </div>
         ${replay.players.every((player) => player.positions.length === 0) ? '<div class="replay-no-positions">이 매치의 팀원 위치 기록을 찾을 수 없습니다.</div>' : ""}
-        <div class="replay-event-caption" data-replay-event-caption aria-live="polite">타임라인을 움직여 위치를 확인하세요.</div>
         <div class="replay-zoom-controls" aria-label="지도 확대 축소">
           <button type="button" data-replay-zoom="in" aria-label="지도 확대">+</button>
           <button type="button" data-replay-zoom="out" aria-label="지도 축소">−</button>
@@ -165,12 +164,6 @@ function renderMatchReplay(match) {
           </label>
         </div>
       </div>
-      <div class="replay-player-legend">
-        ${replay.players.filter((player) => player.isFriendly).map((player) => `<span><i class="player-slot-${player.slot}">${player.teamId ?? "?"}</i>${escapeHtml(player.name)}</span>`).join("")}
-        <span class="replay-slot-note">원의 숫자는 팀 번호입니다. 적군은 팀별 색상으로 표시합니다.</span>
-        <span class="replay-event-legend"><i class="friendly-hit-key"></i>아군 적중</span>
-        <span class="replay-event-legend"><i class="enemy-hit-key"></i>적군 적중</span>
-      </div>
       <div class="replay-controls">
         <button class="replay-play" type="button" data-replay-play aria-label="리플레이 재생">▶</button>
         <span class="replay-time" data-replay-current>0분 0초</span>
@@ -179,6 +172,12 @@ function renderMatchReplay(match) {
       </div>
       <div class="replay-phase-controls" aria-label="매치 구간">
         ${phaseButtons.map(([key, label, time]) => `<button type="button" data-replay-phase="${key}" data-phase-time="${time}">${label} <small>${formatElapsed(Math.floor(time))}</small></button>`).join("")}
+      </div>
+      <div class="replay-player-legend">
+        ${replay.players.filter((player) => player.isFriendly).map((player) => `<span><i class="player-slot-${player.slot}">${player.teamId ?? "?"}</i>${escapeHtml(player.name)}</span>`).join("")}
+        <span class="replay-slot-note">원의 숫자는 팀 번호입니다. 적군은 팀별 색상으로 표시합니다.</span>
+        <span class="replay-event-legend"><i class="friendly-hit-key"></i>아군 적중</span>
+        <span class="replay-event-legend"><i class="enemy-hit-key"></i>적군 적중</span>
       </div>
     </section>
   `;
@@ -225,8 +224,7 @@ function updateReplay(root, match, state) {
   const time = state.time;
   const seek = root.querySelector("[data-replay-seek]");
   const current = root.querySelector("[data-replay-current]");
-  const caption = root.querySelector("[data-replay-event-caption]");
-  if (!seek || !current || !caption) return;
+  if (!seek || !current) return;
   seek.value = String(time);
   current.textContent = formatElapsed(Math.floor(time));
   root.style.setProperty("--replay-zoom", String(state.zoom || 1));
@@ -273,27 +271,6 @@ function updateReplay(root, match, state) {
     marker.classList.toggle("pulse-enemy", player.isFriendly && !isDead && pulseBySlot.get(player.slot) === "enemy");
   }
 
-  const latestEvent = activeEvents.at(-1);
-  if (!latestEvent) {
-    caption.textContent = "타임라인을 움직여 위치를 확인하세요.";
-  } else if (latestEvent.type === "friendly") {
-    caption.textContent = `${formatElapsed(Math.floor(latestEvent.elapsedSeconds))} · 팀원 간 피해 적중`;
-  } else if (latestEvent.type === "enemy") {
-    caption.textContent = `${formatElapsed(Math.floor(latestEvent.elapsedSeconds))} · 적군 피해 적중`;
-  } else {
-    caption.textContent = `${formatElapsed(Math.floor(latestEvent.elapsedSeconds))} · 자기 피해 기록`;
-  }
-  if (!latestEvent) {
-    const phases = replay.phases || {};
-    const phase = Number.isFinite(phases.landing) && time >= phases.landing
-      ? "착지 후"
-      : Number.isFinite(phases.planeExit) && time >= phases.planeExit
-        ? "낙하 중"
-        : Number.isFinite(phases.plane) && time >= phases.plane
-          ? "비행 중"
-          : "대기실";
-    caption.textContent = `${formatElapsed(Math.floor(time))} · ${phase}`;
-  }
 }
 
 function getSelectedShard(targetForm) {

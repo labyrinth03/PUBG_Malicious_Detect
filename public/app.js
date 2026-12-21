@@ -26,6 +26,20 @@ const resultSubmitButton = resultSearchForm.querySelector("button");
 const sniperSubmitButton = sniperForm.querySelector("button");
 const sniperResultSubmitButton = sniperResultForm.querySelector("button");
 const pageSize = 10;
+const replayStates = new Map();
+const replayMapFiles = {
+  Baltic_Main: "Erangel",
+  Erangel_Main: "Erangel",
+  Desert_Main: "Miramar",
+  Savage_Main: "Sanhok",
+  DihorOtok_Main: "Vikendi",
+  Riviera_Main: "Vikendi",
+  Summerland_Main: "Karakin",
+  Tiger_Main: "Taego",
+  Kiki_Main: "Deston",
+  Neon_Main: "Rondo",
+  Heaven_Main: "Haven",
+};
 let currentMatches = [];
 let currentPage = 1;
 let currentFailedMatches = 0;
@@ -100,6 +114,139 @@ function escapeHtml(value) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
+}
+
+function renderMatchReplay(match) {
+  if (match.mapCode === "Chimera_Main" || match.replay?.mapCode === "Chimera_Main") {
+    return `<section class="match-replay replay-unavailable"><h3 class="match-title">2D 매치 리플레이</h3><p>파라모는 매치마다 지형 배치가 달라 현재 리플레이 지도에서 제외했습니다.</p></section>`;
+  }
+
+  const mapFile = replayMapFiles[match.replay?.mapCode];
+  if (!mapFile || !match.replay) return "";
+
+  const replay = match.replay;
+  const duration = Math.max(0, Math.ceil(replay.durationSeconds || 0));
+  const markers = replay.players.map((player) => `
+    <span class="replay-player-marker player-slot-${player.slot}" data-player-slot="${player.slot}" aria-label="${player.slot}번 ${escapeHtml(player.name)}">
+      <span>${player.slot}</span>
+    </span>
+  `).join("");
+
+  return `
+    <section class="match-replay" data-replay-id="${escapeHtml(match.matchId)}">
+      <div class="replay-heading">
+        <div><h3 class="match-title">2D 매치 리플레이</h3><p>팀원 위치와 공격 이벤트를 시간대별로 확인합니다.</p></div>
+        <span class="replay-map-name">${escapeHtml(match.mapName)}</span>
+      </div>
+      <div class="replay-map" role="img" aria-label="${escapeHtml(match.mapName)} 팀원 위치 지도">
+        <img src="/maps/community-review/${mapFile}.webp" alt="${escapeHtml(match.mapName)} 2D 지도" loading="lazy" />
+        <div class="replay-markers">${markers}</div>
+        ${replay.players.every((player) => player.positions.length === 0) ? '<div class="replay-no-positions">이 매치의 팀원 위치 기록을 찾을 수 없습니다.</div>' : ""}
+        <div class="replay-event-caption" data-replay-event-caption aria-live="polite">타임라인을 움직여 위치를 확인하세요.</div>
+      </div>
+      <div class="replay-player-legend">
+        ${replay.players.map((player) => `<span><i class="player-slot-${player.slot}">${player.slot}</i>${escapeHtml(player.name)}</span>`).join("")}
+        <span class="replay-slot-note">1번은 검색 플레이어, 나머지는 이름순</span>
+        <span class="replay-event-legend"><i class="friendly-hit-key"></i>아군 적중</span>
+        <span class="replay-event-legend"><i class="enemy-hit-key"></i>적군 적중</span>
+      </div>
+      <div class="replay-controls">
+        <button class="replay-play" type="button" data-replay-play aria-label="리플레이 재생">▶</button>
+        <span class="replay-time" data-replay-current>0분 0초</span>
+        <input class="replay-seek" type="range" min="0" max="${duration}" step="0.2" value="0" data-replay-seek aria-label="리플레이 시간" />
+        <span class="replay-time">${formatElapsed(duration)}</span>
+      </div>
+    </section>
+  `;
+}
+
+function interpolateReplayPosition(positions, time) {
+  if (!positions?.length) return null;
+  let before = positions[0];
+  for (let index = 1; index < positions.length; index += 1) {
+    const after = positions[index];
+    if (after.elapsedSeconds >= time) {
+      if (time <= before.elapsedSeconds) return before;
+      const span = after.elapsedSeconds - before.elapsedSeconds;
+      if (span <= 0) return after;
+      const ratio = Math.min(1, Math.max(0, (time - before.elapsedSeconds) / span));
+      return {
+        x: before.x + (after.x - before.x) * ratio,
+        y: before.y + (after.y - before.y) * ratio,
+      };
+    }
+    before = after;
+  }
+  return before;
+}
+
+function replayLifeState(player, time) {
+  let latest = null;
+  for (const lifeEvent of player.lifeEvents || []) {
+    if (lifeEvent.elapsedSeconds > time) break;
+    latest = lifeEvent;
+  }
+  return latest;
+}
+
+function updateReplay(root, match, state) {
+  const replay = match.replay;
+  const time = state.time;
+  const seek = root.querySelector("[data-replay-seek]");
+  const current = root.querySelector("[data-replay-current]");
+  const caption = root.querySelector("[data-replay-event-caption]");
+  if (!seek || !current || !caption) return;
+  seek.value = String(time);
+  current.textContent = formatElapsed(Math.floor(time));
+
+  const activeEvents = replay.events.filter((event) => time >= event.elapsedSeconds && time - event.elapsedSeconds <= 0.9);
+  const pulseBySlot = new Map();
+  const exactPositionBySlot = new Map();
+  for (const event of activeEvents) {
+    if (event.type === "friendly") {
+      pulseBySlot.set(event.attackerSlot, "friendly");
+      if (event.victimSlot) pulseBySlot.set(event.victimSlot, "friendly");
+      if (event.attackerLocation) exactPositionBySlot.set(event.attackerSlot, event.attackerLocation);
+      if (event.victimSlot && event.victimLocation) exactPositionBySlot.set(event.victimSlot, event.victimLocation);
+    } else if (event.type === "enemy" && pulseBySlot.get(event.attackerSlot) !== "friendly") {
+      pulseBySlot.set(event.attackerSlot, "enemy");
+      if (event.attackerLocation) exactPositionBySlot.set(event.attackerSlot, event.attackerLocation);
+    }
+  }
+
+  for (const player of replay.players) {
+    const marker = root.querySelector(`[data-player-slot="${player.slot}"]`);
+    if (!marker) continue;
+    const lifeState = replayLifeState(player, time);
+    const isDead = lifeState?.type === "death";
+    const deadPosition = isDead
+      ? (Number.isFinite(lifeState.x) && Number.isFinite(lifeState.y)
+          ? lifeState
+          : interpolateReplayPosition(player.positions.filter((position) => position.elapsedSeconds <= lifeState.elapsedSeconds), lifeState.elapsedSeconds))
+      : null;
+    const location = deadPosition || exactPositionBySlot.get(player.slot) || interpolateReplayPosition(player.positions, time);
+    if (!location) {
+      marker.hidden = true;
+      continue;
+    }
+    marker.hidden = false;
+    marker.style.left = `${Math.min(100, Math.max(0, location.x / replay.mapSizeCm * 100))}%`;
+    marker.style.top = `${Math.min(100, Math.max(0, location.y / replay.mapSizeCm * 100))}%`;
+    marker.classList.toggle("is-dead", isDead);
+    marker.classList.toggle("pulse-friendly", !isDead && pulseBySlot.get(player.slot) === "friendly");
+    marker.classList.toggle("pulse-enemy", !isDead && pulseBySlot.get(player.slot) === "enemy");
+  }
+
+  const latestEvent = activeEvents.at(-1);
+  if (!latestEvent) {
+    caption.textContent = "타임라인을 움직여 위치를 확인하세요.";
+  } else if (latestEvent.type === "friendly") {
+    caption.textContent = `${formatElapsed(Math.floor(latestEvent.elapsedSeconds))} · 팀원 간 피해 적중`;
+  } else if (latestEvent.type === "enemy") {
+    caption.textContent = `${formatElapsed(Math.floor(latestEvent.elapsedSeconds))} · 적군 피해 적중`;
+  } else {
+    caption.textContent = `${formatElapsed(Math.floor(latestEvent.elapsedSeconds))} · 자기 피해 기록`;
+  }
 }
 
 function getSelectedShard(targetForm) {
@@ -292,6 +439,7 @@ function renderMatches(matches) {
             </div>
           </header>
           <div class="match-detail" ${isExpanded ? "" : "hidden"}>
+            ${renderMatchReplay(match)}
             <div class="match-body">
               <dl class="detail-list">
                 <div><dt>순위</dt><dd>${match.rank}</dd></div>
@@ -335,6 +483,19 @@ function renderMatches(matches) {
       `;
     })
     .join("");
+
+  for (const root of resultsBox.querySelectorAll(".match-replay[data-replay-id]")) {
+    const match = matches.find((item) => item.matchId === root.dataset.replayId);
+    if (!match?.replay) continue;
+    const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null };
+    if (state.frameId) cancelAnimationFrame(state.frameId);
+    state.playing = false;
+    state.frameId = null;
+    state.lastFrame = null;
+    state.time = Math.min(state.time, match.replay.durationSeconds || 0);
+    replayStates.set(match.matchId, state);
+    updateReplay(root, match, state);
+  }
 }
 
 async function runTeamkillSearch(playerName, shard, options) {
@@ -481,6 +642,53 @@ paginationBox.addEventListener("click", (event) => {
 });
 
 resultsBox.addEventListener("click", (event) => {
+  const playButton = event.target.closest("[data-replay-play]");
+  if (playButton) {
+    const root = playButton.closest(".match-replay");
+    const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
+    if (!match?.replay || !root) return;
+    const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null };
+    const duration = match.replay.durationSeconds || 0;
+    if (state.playing) {
+      state.playing = false;
+      if (state.frameId) cancelAnimationFrame(state.frameId);
+      state.frameId = null;
+      state.lastFrame = null;
+      playButton.textContent = "▶";
+      playButton.setAttribute("aria-label", "리플레이 재생");
+    } else {
+      if (state.time >= duration) state.time = 0;
+      state.playing = true;
+      state.lastFrame = null;
+      playButton.textContent = "Ⅱ";
+      playButton.setAttribute("aria-label", "리플레이 일시정지");
+      const tick = (now) => {
+        if (!state.playing || !root.isConnected) {
+          state.playing = false;
+          state.frameId = null;
+          return;
+        }
+        if (state.lastFrame !== null) state.time += (now - state.lastFrame) / 1000;
+        state.lastFrame = now;
+        if (state.time >= duration) {
+          state.time = duration;
+          state.playing = false;
+          state.frameId = null;
+          state.lastFrame = null;
+          playButton.textContent = "▶";
+          playButton.setAttribute("aria-label", "리플레이 재생");
+          updateReplay(root, match, state);
+          return;
+        }
+        updateReplay(root, match, state);
+        state.frameId = requestAnimationFrame(tick);
+      };
+      state.frameId = requestAnimationFrame(tick);
+    }
+    replayStates.set(match.matchId, state);
+    return;
+  }
+
   const toggle = event.target.closest(".match-toggle");
   if (!toggle) return;
 
@@ -492,6 +700,27 @@ resultsBox.addEventListener("click", (event) => {
   }
 
   renderCurrentPage();
+});
+
+resultsBox.addEventListener("input", (event) => {
+  const seek = event.target.closest("[data-replay-seek]");
+  if (!seek) return;
+  const root = seek.closest(".match-replay");
+  const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
+  if (!match?.replay || !root) return;
+  const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null };
+  state.playing = false;
+  if (state.frameId) cancelAnimationFrame(state.frameId);
+  state.frameId = null;
+  state.lastFrame = null;
+  state.time = Number(seek.value) || 0;
+  replayStates.set(match.matchId, state);
+  const playButton = root.querySelector("[data-replay-play]");
+  if (playButton) {
+    playButton.textContent = "▶";
+    playButton.setAttribute("aria-label", "리플레이 재생");
+  }
+  updateReplay(root, match, state);
 });
 
 resultsBox.addEventListener("keydown", (event) => {

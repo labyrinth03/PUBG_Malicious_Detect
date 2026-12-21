@@ -24,6 +24,28 @@ function elapsedSecondsFromMatchStart(matchCreatedAt, eventTime) {
   return Math.max(0, Math.floor(elapsedMs / 1000));
 }
 
+const REPLAY_MAP_SIZE_CM = {
+  Baltic_Main: 816000,
+  Erangel_Main: 816000,
+  Desert_Main: 816000,
+  Savage_Main: 408000,
+  DihorOtok_Main: 816000,
+  Riviera_Main: 816000,
+  Summerland_Main: 204000,
+  Tiger_Main: 816000,
+  Kiki_Main: 816000,
+  Neon_Main: 816000,
+  Heaven_Main: 102000,
+};
+
+function getValidLocation(character, mapSizeCm) {
+  const x = character?.location?.x;
+  const y = character?.location?.y;
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !mapSizeCm) return null;
+  if (x < 0 || y < 0 || x > mapSizeCm || y > mapSizeCm) return null;
+  return { x, y };
+}
+
 export async function analyzeMatchData(matchData, matchId, playerId, playerName, fetchTelemetry) {
   if (!matchData?.data?.attributes || !Array.isArray(matchData.included)) throw new Error("매치 데이터 누락");
 
@@ -39,6 +61,36 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   const teamPlayerIds = roster.relationships.participants.data.map((p) => p.id);
   const teamPlayers = participants.filter((p) => teamPlayerIds.includes(p.id));
   if (teamPlayers.length !== teamPlayerIds.length) throw new Error("팀원 데이터 누락");
+  const replayMapSizeCm = REPLAY_MAP_SIZE_CM[matchData.data.attributes.mapName] || null;
+  const orderedTeamPlayers = [...teamPlayers].sort((a, b) => {
+    const aIsPlayer = a.attributes?.stats?.playerId === playerId;
+    const bIsPlayer = b.attributes?.stats?.playerId === playerId;
+    if (aIsPlayer !== bIsPlayer) return aIsPlayer ? -1 : 1;
+    return String(a.attributes?.stats?.name || "").localeCompare(String(b.attributes?.stats?.name || ""));
+  });
+  const replayPlayers = replayMapSizeCm
+    ? orderedTeamPlayers.map((participant, index) => ({
+        slot: index + 1,
+        playerId: participant.attributes.stats.playerId,
+        name: participant.attributes.stats.name,
+        positions: [],
+        lifeEvents: [],
+      }))
+    : [];
+  const replayPlayersById = new Map(replayPlayers.map((player) => [player.playerId, player]));
+  const replayPlayersByName = new Map(replayPlayers.map((player) => [player.name.toLowerCase(), player]));
+  const replayEvents = [];
+  const replayPlayerForCharacter = (character) => {
+    const byId = character?.accountId ? replayPlayersById.get(character.accountId) : null;
+    return byId || replayPlayersByName.get(character?.name?.toLowerCase()) || null;
+  };
+  const elapsedSecondsAt = (event) => {
+    const eventTimestamp = Date.parse(event?._D);
+    const matchTimestamp = Date.parse(matchData.data.attributes.createdAt);
+    return Number.isFinite(eventTimestamp) && Number.isFinite(matchTimestamp)
+      ? Math.max(0, (eventTimestamp - matchTimestamp) / 1000)
+      : null;
+  };
   const teammateNames = teamPlayers
     .map((p) => p.attributes.stats.name)
     .filter((name) => name.toLowerCase() !== playerName.toLowerCase());
@@ -59,6 +111,61 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   const telemetryData = await fetchTelemetry(telemetryURL);
   if (!Array.isArray(telemetryData) || telemetryData.length === 0) throw new Error("Telemetry 데이터 누락");
   for (const event of telemetryData) {
+    if (replayMapSizeCm && event._T === "LogPlayerPosition") {
+      const replayPlayer = replayPlayerForCharacter(event.character);
+      const location = getValidLocation(event.character, replayMapSizeCm);
+      const elapsedSeconds = elapsedSecondsAt(event);
+      if (replayPlayer && location && elapsedSeconds !== null) {
+        replayPlayer.positions.push({ elapsedSeconds, ...location });
+      }
+      continue;
+    }
+
+    if (replayMapSizeCm && (event._T === "LogPlayerKill" || event._T === "LogPlayerKillV2")) {
+      const replayPlayer = replayPlayerForCharacter(event.victim);
+      const elapsedSeconds = elapsedSecondsAt(event);
+      if (replayPlayer && elapsedSeconds !== null) {
+        const location = getValidLocation(event.victim, replayMapSizeCm);
+        replayPlayer.lifeEvents.push({
+          type: "death",
+          elapsedSeconds,
+          ...(location || {}),
+        });
+      }
+      continue;
+    }
+
+    if (replayMapSizeCm && event._T === "LogPlayerRedeploy") {
+      const replayPlayer = replayPlayerForCharacter(event.character);
+      const elapsedSeconds = elapsedSecondsAt(event);
+      if (replayPlayer && elapsedSeconds !== null) {
+        const location = getValidLocation(event.character, replayMapSizeCm);
+        replayPlayer.lifeEvents.push({
+          type: "redeploy",
+          elapsedSeconds,
+          ...(location || {}),
+        });
+      }
+      continue;
+    }
+
+    if (replayMapSizeCm && event._T === "LogPlayerRedeployBRStart") {
+      const elapsedSeconds = elapsedSecondsAt(event);
+      if (elapsedSeconds !== null) {
+        for (const character of event.characters || []) {
+          const replayPlayer = replayPlayerForCharacter(character);
+          if (!replayPlayer) continue;
+          const location = getValidLocation(character, replayMapSizeCm);
+          replayPlayer.lifeEvents.push({
+            type: "redeploy",
+            elapsedSeconds,
+            ...(location || {}),
+          });
+        }
+      }
+      continue;
+    }
+
     if (event._T !== "LogPlayerTakeDamage") continue;
 
     const attackerName = event.attacker?.name;
@@ -69,6 +176,24 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
     if (!Number.isFinite(damage) || damage < 0.05) continue;
     const timestamp = Date.parse(event._D);
     if (!Number.isFinite(timestamp)) throw new Error("피해 이벤트 시간 누락");
+
+    if (replayMapSizeCm) {
+      const replayAttacker = replayPlayerForCharacter(event.attacker);
+      const replayVictim = replayPlayerForCharacter(event.victim);
+      const attackerLocation = getValidLocation(event.attacker, replayMapSizeCm);
+      const victimLocation = getValidLocation(event.victim, replayMapSizeCm);
+      if (replayAttacker && attackerLocation) {
+        replayEvents.push({
+          type: replayVictim && replayVictim.slot !== replayAttacker.slot ? "friendly" : replayVictim ? "self" : "enemy",
+          elapsedSeconds: (timestamp - Date.parse(matchCreatedAt)) / 1000,
+          attackerSlot: replayAttacker.slot,
+          victimSlot: replayVictim?.slot ?? null,
+          attackerLocation,
+          victimLocation,
+          damage: Number(damage.toFixed(1)),
+        });
+      }
+    }
 
     if (attackerNameLower === playerNameLower) {
       damageByWeapon[weapon] = (damageByWeapon[weapon] || 0) + damage;
@@ -121,6 +246,13 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   const selfDamage = Object.values(selfDamageByWeapon).reduce((sum, damage) => sum + damage, 0);
   const teammateReturnDamage = teammateReturnDamageDetails.reduce((sum, event) => sum + event.damage, 0);
 
+  for (const replayPlayer of replayPlayers) {
+    replayPlayer.positions.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
+    replayPlayer.lifeEvents.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
+    delete replayPlayer.playerId;
+  }
+  replayEvents.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
+
   if (teamKillDamage < 0.05) return null;
 
   return {
@@ -128,6 +260,23 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
     playerName,
     playedAt: new Date(matchCreatedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }),
     mapName: MAP_NAMES[matchData.data.attributes.mapName] || matchData.data.attributes.mapName || "알 수 없음",
+    mapCode: matchData.data.attributes.mapName,
+    replay: replayMapSizeCm
+      ? {
+          mapCode: matchData.data.attributes.mapName,
+          mapSizeCm: replayMapSizeCm,
+          durationSeconds: Math.max(
+            Number(matchData.data.attributes.duration) || 0,
+            ...replayPlayers.flatMap((player) => [
+              player.positions.at(-1)?.elapsedSeconds || 0,
+              player.lifeEvents.at(-1)?.elapsedSeconds || 0,
+            ]),
+            replayEvents.at(-1)?.elapsedSeconds || 0
+          ),
+          players: replayPlayers,
+          events: replayEvents,
+        }
+      : null,
     matchType: modeText(matchData.data.attributes.matchType),
     teamType: gameModeText(matchData.data.attributes.gameMode),
     teamMembers: teammateNames,

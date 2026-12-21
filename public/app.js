@@ -147,7 +147,7 @@ function renderMatchReplay(match) {
       </div>
       <div class="replay-map" role="img" aria-label="${escapeHtml(match.mapName)} 팀원 위치 지도">
         <div class="replay-map-content">
-          <img src="/maps/community-review/${mapFile}.webp" alt="${escapeHtml(match.mapName)} 2D 지도" loading="lazy" />
+          <img src="/maps/community-review/${mapFile}.webp" alt="${escapeHtml(match.mapName)} 2D 지도" loading="lazy" draggable="false" />
           <div class="replay-markers">${markers}</div>
         </div>
         ${replay.players.every((player) => player.positions.length === 0) ? '<div class="replay-no-positions">이 매치의 팀원 위치 기록을 찾을 수 없습니다.</div>' : ""}
@@ -796,6 +796,7 @@ resultsBox.addEventListener("pointerdown", (event) => {
   if (!match?.replay || !root) return;
   const state = replayStates.get(match.matchId);
   if (!state || (state.zoom || 1) <= 1) return;
+  event.preventDefault();
   state.drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, panX: state.panX || 0, panY: state.panY || 0 };
   map.setPointerCapture(event.pointerId);
   map.classList.add("is-panning");

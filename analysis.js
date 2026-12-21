@@ -199,12 +199,14 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
       if (replayPlayer && location && elapsedSeconds !== null) {
         const previousPosition = replayPlayer.positions.at(-1);
         const sampleInterval = replayPlayer.isFriendly ? 0.8 : 2;
-        if (!previousPosition || elapsedSeconds - previousPosition.elapsedSeconds >= sampleInterval) {
+        const vehicleId = event.vehicle?.vehicleType || event.vehicle?.vehicleId || null;
+        const movementChanged = previousPosition && String(previousPosition.vehicleId || "") !== String(vehicleId || "");
+        if (!previousPosition || movementChanged || elapsedSeconds - previousPosition.elapsedSeconds >= sampleInterval) {
           replayPlayer.positions.push({
             elapsedSeconds,
             ...location,
-            vehicleId: event.vehicle?.vehicleType || event.vehicle?.vehicleId || null,
-            vehicleName: DAMAGE_CAUSE_NAMES[event.vehicle?.vehicleType] || event.vehicle?.vehicleType || null,
+            vehicleId,
+            vehicleName: DAMAGE_CAUSE_NAMES[vehicleId] || vehicleId || null,
           });
         }
       }
@@ -326,9 +328,16 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
       const attackerLocation = getValidLocation(event.attacker, replayMapSizeCm);
       const victimLocation = getValidLocation(event.victim, replayMapSizeCm);
       if (replayAttacker && attackerLocation) {
+        const type = !replayVictim ? "enemy"
+          : replayAttacker.markerId === replayVictim.markerId ? "self"
+            : replayAttacker.isFriendly && replayVictim.isFriendly ? "friendly"
+              : replayAttacker.isFriendly ? "enemy"
+                : replayVictim.isFriendly ? "friendly" : "other";
         replayEvents.push({
-          type: replayVictim && replayVictim.slot !== replayAttacker.slot ? "friendly" : replayVictim ? "self" : "enemy",
+          type,
           elapsedSeconds: (timestamp - Date.parse(matchCreatedAt)) / 1000,
+          attackerMarkerId: replayAttacker.markerId,
+          victimMarkerId: replayVictim?.markerId ?? null,
           attackerSlot: replayAttacker.slot,
           victimSlot: replayVictim?.slot ?? null,
           attackerLocation,

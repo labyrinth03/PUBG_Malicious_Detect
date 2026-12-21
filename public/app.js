@@ -242,6 +242,9 @@ function interpolateReplayPosition(positions, time) {
       if (time <= before.elapsedSeconds) return before;
       const span = after.elapsedSeconds - before.elapsedSeconds;
       if (span <= 0) return after;
+      if (replayMovementKind(before.vehicleId) !== replayMovementKind(after.vehicleId)) {
+        return time < after.elapsedSeconds ? before : after;
+      }
       const ratio = Math.min(1, Math.max(0, (time - before.elapsedSeconds) / span));
       return {
         x: before.x + (after.x - before.x) * ratio,
@@ -364,9 +367,9 @@ function updateReplay(root, match, state) {
         <div class="replay-killfeed-item ${event.type === "down" ? "is-down" : "is-kill"}">
           <span class="replay-killfeed-status">${event.type === "down" ? "기절" : "처치"}</span>
           <span class="replay-killfeed-name">${escapeHtml(event.attackerName)}</span>
-          <span class="replay-killfeed-icon ${replayWeaponIconKind(event.weapon)}" title="${escapeHtml(event.weapon)}" aria-label="${escapeHtml(event.weapon)}">
-            ${replayWeaponIcon(event.weapon)}
-            <img src="${replayWeaponIconUrl(event.weapon)}" alt="" loading="lazy" />
+          <span class="replay-killfeed-icon ${replayWeaponIconKind(event.weapon, event.weaponCode)}" title="${escapeHtml(event.weapon)}" aria-label="${escapeHtml(event.weapon)}">
+            ${replayWeaponIcon(event.weapon, event.weaponCode)}
+            ${replayWeaponIconUrl(event.weapon, event.weaponCode) ? `<img src="${replayWeaponIconUrl(event.weapon, event.weaponCode)}" alt="" loading="lazy" />` : ""}
           </span>
           <span class="replay-killfeed-name">${escapeHtml(event.victimName)}</span>
         </div>
@@ -377,16 +380,15 @@ function updateReplay(root, match, state) {
 
   const activeEvents = replay.events.filter((event) => time >= event.elapsedSeconds && time - event.elapsedSeconds <= 0.9);
   const pulseBySlot = new Map();
-  const exactPositionBySlot = new Map();
+  const exactPositionByMarkerId = new Map();
   for (const event of activeEvents) {
+    if (event.attackerMarkerId && event.attackerLocation) exactPositionByMarkerId.set(event.attackerMarkerId, event.attackerLocation);
+    if (event.victimMarkerId && event.victimLocation) exactPositionByMarkerId.set(event.victimMarkerId, event.victimLocation);
     if (event.type === "friendly") {
       pulseBySlot.set(event.attackerSlot, "friendly");
       if (event.victimSlot) pulseBySlot.set(event.victimSlot, "friendly");
-      if (event.attackerLocation) exactPositionBySlot.set(event.attackerSlot, event.attackerLocation);
-      if (event.victimSlot && event.victimLocation) exactPositionBySlot.set(event.victimSlot, event.victimLocation);
     } else if (event.type === "enemy" && pulseBySlot.get(event.attackerSlot) !== "friendly") {
       pulseBySlot.set(event.attackerSlot, "enemy");
-      if (event.attackerLocation) exactPositionBySlot.set(event.attackerSlot, event.attackerLocation);
     }
   }
 
@@ -400,7 +402,7 @@ function updateReplay(root, match, state) {
       continue;
     }
     const isDowned = lifeState?.type === "downed";
-    const location = exactPositionBySlot.get(player.slot) || interpolateReplayPosition(player.positions, time);
+    const location = exactPositionByMarkerId.get(player.markerId) || interpolateReplayPosition(player.positions, time);
     if (!location) {
       marker.hidden = true;
       continue;
@@ -436,7 +438,15 @@ function updateReplay(root, match, state) {
 
 }
 
-function replayWeaponIconKind(weapon) {
+function replayWeaponIconKind(weapon, weaponCode = "") {
+  const code = String(weaponCode || "");
+  if (/ProjGrenade/i.test(code)) return "weapon-throwable throwable-frag";
+  if (/ProjMolotov/i.test(code)) return "weapon-throwable throwable-molotov";
+  if (/ProjIncendiary/i.test(code)) return "weapon-throwable throwable-incendiary";
+  if (/ProjC4/i.test(code)) return "weapon-throwable throwable-c4";
+  if (/ProjStickyGrenade/i.test(code)) return "weapon-throwable throwable-sticky";
+  if (/PanzerFaust.*Projectile/i.test(code)) return "weapon-throwable throwable-panzer";
+  if (/Weap(Pan|Machete|Sickle|Cowbar)/i.test(code)) return "weapon-melee";
   const value = String(weapon || "");
   if (/dacia|uaz|mirado|buggy|motorcycle|motorbike|scooter|quad|rony|zima|van|porter|tukshai|coupe|brdm|truck|boat|aquarail|snowmobile|glider|vehicle/i.test(value)) return "weapon-vehicle";
   if (/grenade|molotov|c4|explosive|panzerfaust|bluezone|redzone/i.test(value)) return "weapon-special";
@@ -445,8 +455,24 @@ function replayWeaponIconKind(weapon) {
   return "weapon-firearm";
 }
 
-function replayWeaponIcon(weapon) {
-  const kind = replayWeaponIconKind(weapon);
+function replayWeaponIcon(weapon, weaponCode = "") {
+  const code = String(weaponCode || "");
+  const kind = replayWeaponIconKind(weapon, code);
+  if (/WeapJS9_C/i.test(code)) {
+    return '<svg viewBox="0 0 20 16" aria-hidden="true"><path d="M1 7h5l2-3h5l1 2h3l2 2v2h-5l-2-1h-3l-2 3H8l1-3H1zM14 5V2h2v4M4 10h3l-1 4H4z"/></svg>';
+  }
+  if (kind.includes("weapon-throwable")) {
+    const iconPaths = {
+      "throwable-frag": "M8 1h4v2l2 1v2l2 2v5l-2 2H6l-2-2V8l2-2V4l2-1zM7 7h6M6 9h8M7 11h6M9 1V0h2v1",
+      "throwable-molotov": "M8 5h4v5l2 2v3H6v-3l2-2zM9 5V2l2-2 1 2-1 3M8 11h4",
+      "throwable-incendiary": "M8 6h4v4l2 2v3H6v-3l2-2zM8 5c-1-2 2-2 1-5 3 2 3 4 2 6M7 12h6",
+      "throwable-c4": "M4 3h12v11H4zM7 6h2v2H7zM11 6h2v2h-2zM7 10h6M9 1h2v2H9z",
+      "throwable-sticky": "M10 1a5 5 0 0 1 5 5v2l2 2v3H3v-3l2-2V6a5 5 0 0 1 5-5zM8 5h4M8 8h4M9 13v2h2v-2",
+      "throwable-panzer": "M2 6h10v4H2zM12 7h6v2h-6zM5 10h3v4H5zM16 4l2-2v2l-2 2z",
+    };
+    const key = [...Object.keys(iconPaths)].find((name) => kind.includes(name));
+    return `<svg viewBox="0 0 20 16" aria-hidden="true"><path d="${iconPaths[key]}"/></svg>`;
+  }
   const paths = {
     "weapon-firearm": "M2 8h8l2-2h3v2l3 1v2h-5l-2-1h-3l-2 3H8l1-3H2zM13 7V4h2v3",
     "weapon-special": "M4 3h12v8H4zM7 1h6v2H7zM8 11h4v2H8zM9 13h2v2H9z",
@@ -457,15 +483,57 @@ function replayWeaponIcon(weapon) {
   return `<svg viewBox="0 0 20 16" aria-hidden="true"><path d="${paths[kind]}"/></svg>`;
 }
 
-function replayWeaponIconUrl(weapon) {
-  const assetName = String(weapon || "Unknown").trim().replace(/\s+/g, "_");
-  return `https://raw.githubusercontent.com/pubg/api-assets/master/Assets/Icons/Killfeed/${encodeURIComponent(assetName)}.png`;
+function replayWeaponIconUrl(weapon, weaponCode = "") {
+  const code = String(weaponCode || "");
+  if (/WeapTurret_KillTruck_Main_C/i.test(code)) return "/assets/pubg-icons/Killfeed/Kill_Truck_Turret.png";
+  const aliases = {
+    WeapDuncansHK416_C: "HK416",
+    WeapLunchmeatsAK47_C: "AK47",
+    WeapJuliesKar98k_C: "Kar98k",
+    WeapMadsQBU88_C: "QBU88",
+    WeapMosinNagant_C: "Mosin",
+    WeapWin94_C: "Win1894",
+    WeapPanProjectile_C: "Pan",
+    WeapMacheteProjectile_C: "Machete",
+    WeapCowbarProjectile_C: "Cowbar",
+    WeapSickleProjectile_C: "Sickle",
+    WeapPanzerFaust100M1_C: "PanzerFaust100M",
+    WeapCrossbow_1_C: "Crossbow",
+  };
+  if (/^Weap/i.test(code)) {
+    if (/WeapJS9_C/i.test(code)) return "";
+    const model = aliases[code] || (/Projectile/i.test(code) ? "" : code.replace(/^Weap/i, "").replace(/_C$/, ""));
+    if (!model) return "";
+    const handguns = new Set(["DesertEagle", "FlareGun", "G18", "M1911", "M9", "NagantM1895", "Rhino", "Sawnoff", "vz61Skorpion"]);
+    const melee = new Set(["Cowbar", "Machete", "Pan", "Sickle"]);
+    const folder = melee.has(model) ? "Melee" : handguns.has(model) ? "Handgun" : "Main";
+    return `/assets/pubg-icons/Weapon/${folder}/Item_Weapon_${model}_C.png`;
+  }
+  if (/battle royale|battleRoyale|bluezone|bluezonebomb/i.test(code)) return "/assets/pubg-icons/Killfeed/Bluezone.png";
+  if (/redzone/i.test(code)) return "/assets/pubg-icons/Killfeed/Redzone.png";
+  if (/blackzone/i.test(code)) return "/assets/pubg-icons/Killfeed/Blackzone.png";
+  if (/drown|decreasebreath/i.test(code)) return "/assets/pubg-icons/Killfeed/Drown.png";
+  if (/fall/i.test(code)) return "/assets/pubg-icons/Killfeed/Fall.png";
+  if (/ferry|cargoShip/i.test(code)) return "/assets/pubg-icons/Killfeed/Ferry.png";
+  if (/train/i.test(code)) return "/assets/pubg-icons/Killfeed/Train.png";
+  if (/killtruck|kill_truck/i.test(code)) return "/assets/pubg-icons/Killfeed/Kill_Truck.png";
+  if (/vehicle|^bp_|^uaz_|^dacia_|^buggy_|^mirado_|^boat_/i.test(code) || /vehicle|dacia|uaz|mirado|buggy|motorcycle|boat/i.test(weapon)) {
+    return "/assets/pubg-icons/Killfeed/Vehicle.png";
+  }
+  if (/player|pawn/i.test(code) || /punch/i.test(weapon)) return "/assets/pubg-icons/Killfeed/Punch.png";
+  return "";
+}
+
+function replayMovementKind(vehicleId) {
+  const value = String(vehicleId || "");
+  if (/aircraft|airplane|plane|bp_aircraft|motorglider|glider/i.test(value)) return "aircraft";
+  return value && !/^(none|invalid)$/i.test(value) ? "vehicle" : "none";
 }
 
 function replayMovementType(player, time, replay, location) {
   const vehicleId = String(location.vehicleId || "");
-  if (/aircraft|airplane|plane|bp_aircraft|motorglider|glider/i.test(vehicleId)) return "aircraft";
-  if (vehicleId && !/^(none|invalid)$/i.test(vehicleId)) return "vehicle";
+  const vehicleKind = replayMovementKind(vehicleId);
+  if (vehicleKind !== "none") return vehicleKind;
   const landedAt = (player.phaseEvents || []).find((event) => event.type === "landed")?.elapsedSeconds;
   if (!Number.isFinite(replay.phases?.planeExit) || time < replay.phases.planeExit || (Number.isFinite(landedAt) && time >= landedAt)) return "none";
   if (!Number.isFinite(location.z)) return "none";

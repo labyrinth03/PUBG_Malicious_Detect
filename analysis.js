@@ -62,21 +62,34 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   const teamPlayers = participants.filter((p) => teamPlayerIds.includes(p.id));
   if (teamPlayers.length !== teamPlayerIds.length) throw new Error("팀원 데이터 누락");
   const replayMapSizeCm = REPLAY_MAP_SIZE_CM[matchData.data.attributes.mapName] || null;
-  const orderedTeamPlayers = [...teamPlayers].sort((a, b) => {
-    const aIsPlayer = a.attributes?.stats?.playerId === playerId;
-    const bIsPlayer = b.attributes?.stats?.playerId === playerId;
-    if (aIsPlayer !== bIsPlayer) return aIsPlayer ? -1 : 1;
+  const friendlyPlayerIds = new Set(teamPlayers.map((participant) => participant.attributes.stats.playerId));
+  const orderedReplayParticipants = [...participants].sort((a, b) => {
+    const aFriendly = friendlyPlayerIds.has(a.attributes?.stats?.playerId);
+    const bFriendly = friendlyPlayerIds.has(b.attributes?.stats?.playerId);
+    if (aFriendly !== bFriendly) return aFriendly ? -1 : 1;
+    const aTeam = Number(a.attributes?.stats?.teamId);
+    const bTeam = Number(b.attributes?.stats?.teamId);
+    if (aTeam !== bTeam) return aTeam - bTeam;
     return String(a.attributes?.stats?.name || "").localeCompare(String(b.attributes?.stats?.name || ""));
   });
+  let friendlySlot = 0;
   const replayPlayers = replayMapSizeCm
-    ? orderedTeamPlayers.map((participant, index) => ({
-        slot: index + 1,
-        playerId: participant.attributes.stats.playerId,
-        name: participant.attributes.stats.name,
-        positions: [],
-        lifeEvents: [],
-        phaseEvents: [],
-      }))
+    ? orderedReplayParticipants.map((participant, index) => {
+        const isFriendly = friendlyPlayerIds.has(participant.attributes.stats.playerId);
+        const rawTeamId = participant.attributes.stats.teamId;
+        if (isFriendly) friendlySlot += 1;
+        return {
+          markerId: index + 1,
+          slot: isFriendly ? friendlySlot : null,
+          teamId: rawTeamId !== null && rawTeamId !== undefined && Number.isFinite(Number(rawTeamId)) ? Number(rawTeamId) : null,
+          isFriendly,
+          playerId: participant.attributes.stats.playerId,
+          name: participant.attributes.stats.name,
+          positions: [],
+          lifeEvents: [],
+          phaseEvents: [],
+        };
+      })
     : [];
   const replayPlayersById = new Map(replayPlayers.map((player) => [player.playerId, player]));
   const replayPlayersByName = new Map(replayPlayers.map((player) => [player.name.toLowerCase(), player]));
@@ -118,14 +131,19 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
       const location = getValidLocation(event.character, replayMapSizeCm);
       const elapsedSeconds = elapsedSecondsAt(event);
       if (replayPlayer && location && elapsedSeconds !== null) {
-        replayPlayer.positions.push({ elapsedSeconds, ...location, vehicleId: event.vehicle?.vehicleType || event.vehicle?.vehicleId || null });
+        const previousPosition = replayPlayer.positions.at(-1);
+        const sampleInterval = replayPlayer.isFriendly ? 0.8 : 2;
+        if (!previousPosition || elapsedSeconds - previousPosition.elapsedSeconds >= sampleInterval) {
+          replayPlayer.positions.push({ elapsedSeconds, ...location, vehicleId: event.vehicle?.vehicleType || event.vehicle?.vehicleId || null });
+        }
       }
       continue;
     }
 
     if (replayMapSizeCm && event._T === "LogPlayerCreate") {
+      const replayPlayer = replayPlayerForCharacter(event.character);
       const elapsedSeconds = elapsedSecondsAt(event);
-      if (elapsedSeconds !== null && getValidLocation(event.character, replayMapSizeCm)) {
+      if (replayPlayer?.isFriendly && elapsedSeconds !== null && getValidLocation(event.character, replayMapSizeCm)) {
         replayPhases.push({ type: "lobby", elapsedSeconds });
       }
       continue;
@@ -273,10 +291,11 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   replayPhases.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
   const firstPositionTime = Math.min(...replayPlayers.flatMap((player) => player.positions.map((position) => position.elapsedSeconds)), Infinity);
   const aircraftTypes = ["BP_Aircraft_C", "BP_Aircraft", "Aircraft", "Plane"];
-  const aircraftPositions = replayPlayers.flatMap((player) => player.positions
+  const friendlyReplayPlayers = replayPlayers.filter((player) => player.isFriendly);
+  const aircraftPositions = friendlyReplayPlayers.flatMap((player) => player.positions
     .filter((position) => aircraftTypes.some((aircraftType) => String(position.vehicleId || "").includes(aircraftType)))
     .map((position) => position.elapsedSeconds));
-  const planeExitCandidates = replayPlayers.flatMap((player) => {
+  const planeExitCandidates = friendlyReplayPlayers.flatMap((player) => {
     const lastAircraftIndex = player.positions.reduce((lastIndex, position, index) =>
       aircraftTypes.some((aircraftType) => String(position.vehicleId || "").includes(aircraftType)) ? index : lastIndex, -1);
     return lastAircraftIndex >= 0 && player.positions[lastAircraftIndex + 1]
@@ -286,7 +305,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   const planeExitTime = planeExitCandidates.length ? Math.min(...planeExitCandidates) : null;
   const planeTime = aircraftPositions.length ? Math.min(...aircraftPositions) : null;
   const lobbyTime = replayPhases.find((phase) => phase.type === "lobby")?.elapsedSeconds ?? (Number.isFinite(firstPositionTime) ? firstPositionTime : 0);
-  const latestLandingTime = Math.max(...replayPlayers.flatMap((player) => player.phaseEvents.map((phase) => phase.elapsedSeconds)), 0);
+  const latestLandingTime = Math.max(...friendlyReplayPlayers.flatMap((player) => player.phaseEvents.map((phase) => phase.elapsedSeconds)), 0);
 
   if (teamKillDamage < 0.05) return null;
 

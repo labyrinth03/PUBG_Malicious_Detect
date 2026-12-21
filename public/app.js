@@ -134,8 +134,8 @@ function renderMatchReplay(match) {
     ["landing", "착지", phases.landing],
   ].filter(([, , time]) => Number.isFinite(time));
   const markers = replay.players.map((player) => `
-    <span class="replay-player-marker player-slot-${player.slot}" data-player-slot="${player.slot}" aria-label="${player.slot}번 ${escapeHtml(player.name)}">
-      <span>${player.slot}</span>
+    <span class="replay-player-marker ${player.isFriendly ? `player-slot-${player.slot}` : "replay-enemy-marker"}" data-player-marker="${player.markerId}" ${player.isFriendly ? "" : `style="--enemy-color:${getEnemyTeamColor(player.teamId)}"`} aria-label="${player.teamId ?? "알 수 없는"}팀 ${escapeHtml(player.name)}">
+      <span>${player.teamId ?? "?"}</span>
     </span>
   `).join("");
 
@@ -145,7 +145,7 @@ function renderMatchReplay(match) {
         <div><h3 class="match-title">2D 매치 리플레이</h3><p>팀원 위치와 공격 이벤트를 시간대별로 확인합니다. 확대 후 지도를 끌어 이동할 수 있습니다.</p></div>
         <span class="replay-map-name">${escapeHtml(match.mapName)}</span>
       </div>
-      <div class="replay-map" role="img" aria-label="${escapeHtml(match.mapName)} 팀원 위치 지도">
+      <div class="replay-map" role="group" aria-label="${escapeHtml(match.mapName)} 플레이어 위치 지도">
         <div class="replay-map-content">
           <img src="/maps/community-review/${mapFile}.webp" alt="${escapeHtml(match.mapName)} 2D 지도" loading="lazy" draggable="false" />
           <div class="replay-markers">${markers}</div>
@@ -159,8 +159,8 @@ function renderMatchReplay(match) {
         </div>
       </div>
       <div class="replay-player-legend">
-        ${replay.players.map((player) => `<span><i class="player-slot-${player.slot}">${player.slot}</i>${escapeHtml(player.name)}</span>`).join("")}
-        <span class="replay-slot-note">1번은 검색 플레이어, 나머지는 이름순</span>
+        ${replay.players.filter((player) => player.isFriendly).map((player) => `<span><i class="player-slot-${player.slot}">${player.teamId ?? "?"}</i>${escapeHtml(player.name)}</span>`).join("")}
+        <span class="replay-slot-note">원의 숫자는 팀 번호입니다. 적군은 팀별 색상으로 표시합니다.</span>
         <span class="replay-event-legend"><i class="friendly-hit-key"></i>아군 적중</span>
         <span class="replay-event-legend"><i class="enemy-hit-key"></i>적군 적중</span>
       </div>
@@ -175,6 +175,13 @@ function renderMatchReplay(match) {
       </div>
     </section>
   `;
+}
+
+function getEnemyTeamColor(teamId) {
+  const numericTeamId = Number(teamId);
+  const hueSlot = Number.isFinite(numericTeamId) ? Math.abs(numericTeamId * 37) % 100 : 0;
+  const hue = hueSlot < 19 ? hueSlot : 278 + hueSlot - 19;
+  return `hsl(${hue} 72% 62%)`;
 }
 
 function interpolateReplayPosition(positions, time) {
@@ -235,7 +242,7 @@ function updateReplay(root, match, state) {
   }
 
   for (const player of replay.players) {
-    const marker = root.querySelector(`[data-player-slot="${player.slot}"]`);
+    const marker = root.querySelector(`[data-player-marker="${player.markerId}"]`);
     if (!marker) continue;
     const lifeState = replayLifeState(player, time);
     const isDead = lifeState?.type === "death";
@@ -253,8 +260,8 @@ function updateReplay(root, match, state) {
     marker.style.left = `${Math.min(100, Math.max(0, location.x / replay.mapSizeCm * 100))}%`;
     marker.style.top = `${Math.min(100, Math.max(0, location.y / replay.mapSizeCm * 100))}%`;
     marker.classList.toggle("is-dead", isDead);
-    marker.classList.toggle("pulse-friendly", !isDead && pulseBySlot.get(player.slot) === "friendly");
-    marker.classList.toggle("pulse-enemy", !isDead && pulseBySlot.get(player.slot) === "enemy");
+    marker.classList.toggle("pulse-friendly", player.isFriendly && !isDead && pulseBySlot.get(player.slot) === "friendly");
+    marker.classList.toggle("pulse-enemy", player.isFriendly && !isDead && pulseBySlot.get(player.slot) === "enemy");
   }
 
   const latestEvent = activeEvents.at(-1);
@@ -801,6 +808,10 @@ resultsBox.addEventListener("pointerdown", (event) => {
   map.setPointerCapture(event.pointerId);
   map.classList.add("is-panning");
 });
+
+resultsBox.addEventListener("dragstart", (event) => {
+  if (event.target.closest(".replay-map")) event.preventDefault();
+}, true);
 
 resultsBox.addEventListener("pointermove", (event) => {
   const map = event.target.closest(".replay-map");

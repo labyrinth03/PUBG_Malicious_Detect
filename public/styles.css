@@ -811,7 +811,9 @@ nav a:hover {
   background:#e4e2db;
   border:1px solid #464a50;
   border-radius:7px;
-  cursor:grab
+  cursor:grab;
+  user-select:none;
+  -webkit-user-select:none
 }
 .replay-map.is-panning { cursor:grabbing; touch-action:none }
 .replay-map.is-panning .replay-map-content { transition:none }
@@ -826,7 +828,10 @@ nav a:hover {
   inset:0;
   transform:scale(var(--replay-zoom,1)) translate(var(--replay-pan-x,0px),var(--replay-pan-y,0px));
   transform-origin:center;
-  transition:transform .18s ease
+  transition:transform .18s ease;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-user-drag:none
 }
 .replay-map-content>img {
   display:block;
@@ -864,6 +869,7 @@ nav a:hover {
 .player-slot-2 { background:#f58635 }
 .player-slot-3 { background:#4c9eff }
 .player-slot-4 { background:#55c989 }
+.replay-enemy-marker { background:var(--enemy-color,#e84a5f) }
 .replay-player-marker.is-dead {
   filter:grayscale(1);
   opacity:.48

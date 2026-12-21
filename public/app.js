@@ -147,7 +147,7 @@ function renderMatchReplay(match) {
         <div><h3 class="match-title">2D 매치 리플레이</h3><p>팀원 위치와 공격 이벤트를 시간대별로 확인합니다. 확대 후 지도를 끌어 이동할 수 있습니다.</p></div>
         <span class="replay-map-name">${escapeHtml(match.mapName)}</span>
       </div>
-      <div class="replay-map" role="group" aria-label="${escapeHtml(match.mapName)} 플레이어 위치 지도">
+      <div class="replay-map" role="group" tabindex="0" aria-label="${escapeHtml(match.mapName)} 플레이어 위치 지도. 좌클릭하면 휠 확대 모드가 활성화됩니다.">
         <div class="replay-map-content">
           <img src="/maps/community-review/${mapFile}.webp" alt="${escapeHtml(match.mapName)} 2D 지도" loading="lazy" draggable="false" />
           <div class="replay-markers">${markers}</div>
@@ -810,6 +810,20 @@ resultsBox.addEventListener("click", (event) => {
   renderCurrentPage();
 });
 
+document.addEventListener("pointerdown", (event) => {
+  const focusedReplayMap = document.querySelector(".replay-map.is-wheel-zoom-active");
+  if (!focusedReplayMap || focusedReplayMap.contains(event.target)) return;
+  focusedReplayMap.classList.remove("is-wheel-zoom-active");
+  focusedReplayMap.setAttribute("aria-label", focusedReplayMap.getAttribute("aria-label").replace(" 휠 확대 모드 활성화됨.", " 좌클릭하면 휠 확대 모드가 활성화됩니다."));
+}, true);
+
+resultsBox.addEventListener("click", (event) => {
+  const map = event.target.closest(".replay-map");
+  if (!map) return;
+  map.classList.add("is-wheel-zoom-active");
+  map.setAttribute("aria-label", map.getAttribute("aria-label").replace(" 좌클릭하면 휠 확대 모드가 활성화됩니다.", " 휠 확대 모드 활성화됨."));
+});
+
 resultsBox.addEventListener("input", (event) => {
   const speedSelect = event.target.closest("[data-replay-speed]");
   if (speedSelect) {
@@ -844,7 +858,7 @@ resultsBox.addEventListener("input", (event) => {
 
 resultsBox.addEventListener("wheel", (event) => {
   const map = event.target.closest(".replay-map");
-  if (!map || event.target.closest(".replay-zoom-controls")) return;
+  if (!map || !map.classList.contains("is-wheel-zoom-active") || event.target.closest(".replay-zoom-controls")) return;
   const root = map.closest(".match-replay");
   const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
   if (!match?.replay || !root) return;

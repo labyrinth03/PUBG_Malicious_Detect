@@ -816,6 +816,7 @@ nav a:hover {
   -webkit-user-select:none
 }
 .replay-map.is-panning { cursor:grabbing; touch-action:none }
+.replay-map.is-wheel-zoom-active { outline:2px solid var(--accent); outline-offset:2px }
 .replay-map.is-panning .replay-map-content { transition:none }
 .replay-map>img {
   display:block;

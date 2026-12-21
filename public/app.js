@@ -136,7 +136,7 @@ function renderMatchReplay(match) {
     ["landing", "착지", phases.landing],
   ].filter(([, , time]) => Number.isFinite(time));
   const markers = replay.players.map((player) => `
-    <span class="replay-player-marker ${player.isFriendly ? `player-slot-${player.slot}` : "replay-enemy-marker"}" data-player-marker="${player.markerId}" ${player.isFriendly ? "" : `style="--enemy-color:${getEnemyTeamColor(player.teamId)}"`} aria-label="${player.teamId ?? "알 수 없는"}팀 ${escapeHtml(player.name)}">
+    <span class="replay-player-marker ${player.isFriendly ? `player-slot-${player.slot}` : "replay-enemy-marker"}" data-player-marker="${player.markerId}" ${player.isFriendly ? "" : `style="--team-color:${getEnemyTeamColor(player.teamId)}"`} aria-label="${player.teamId ?? "알 수 없는"}팀 ${escapeHtml(player.name)}">
       <span>${player.teamId ?? "?"}</span>
     </span>
   `).join("");
@@ -151,7 +151,13 @@ function renderMatchReplay(match) {
         <div class="replay-map-content">
           <img src="/maps/community-review/${mapFile}.webp" alt="${escapeHtml(match.mapName)} 2D 지도" loading="lazy" draggable="false" />
         </div>
+        <div class="replay-zones" aria-hidden="true">
+          <div class="replay-zone replay-zone-warning" data-replay-zone="warning"></div>
+          <div class="replay-zone replay-zone-safety" data-replay-zone="safety"></div>
+        </div>
         <div class="replay-markers">${markers}</div>
+        <div class="replay-phase-badge" data-replay-phase-label>자기장 정보 없음</div>
+        <div class="replay-selected-player" data-replay-selected-player>${escapeHtml(replay.players.find((player) => player.isSearchPlayer)?.name || match.playerName)}</div>
         ${replay.players.every((player) => player.positions.length === 0) ? '<div class="replay-no-positions">이 매치의 팀원 위치 기록을 찾을 수 없습니다.</div>' : ""}
         <div class="replay-zoom-controls" aria-label="지도 확대 축소">
           <button type="button" data-replay-zoom="in" aria-label="지도 확대">+</button>
@@ -178,6 +184,8 @@ function renderMatchReplay(match) {
         <span class="replay-slot-note">원의 숫자는 팀 번호입니다. 적군은 팀별 색상으로 표시합니다.</span>
         <span class="replay-event-legend"><i class="friendly-hit-key"></i>아군 적중</span>
         <span class="replay-event-legend"><i class="enemy-hit-key"></i>적군 적중</span>
+        <span class="replay-event-legend"><i class="safe-zone-key"></i>안전구역</span>
+        <span class="replay-event-legend"><i class="warning-zone-key"></i>자기장 경계</span>
       </div>
     </section>
   `;
@@ -185,8 +193,7 @@ function renderMatchReplay(match) {
 
 function getEnemyTeamColor(teamId) {
   const numericTeamId = Number(teamId);
-  const hueSlot = Number.isFinite(numericTeamId) ? Math.abs(numericTeamId * 37) % 100 : 0;
-  const hue = hueSlot < 19 ? hueSlot : 278 + hueSlot - 19;
+  const hue = 276 + (Number.isFinite(numericTeamId) ? Math.abs(numericTeamId * 37) % 70 : 0);
   return `hsl(${hue} 72% 62%)`;
 }
 
@@ -232,6 +239,64 @@ function updateReplay(root, match, state) {
   root.style.setProperty("--replay-pan-y", `${state.panY || 0}px`);
   const speedSelect = root.querySelector("[data-replay-speed]");
   if (speedSelect && speedSelect.value !== String(state.speed || 1)) speedSelect.value = String(state.speed || 1);
+  const selectedPlayer = replay.players.find((player) => player.markerId === state.selectedPlayerMarker)
+    || replay.players.find((player) => player.isSearchPlayer);
+  const selectedPlayerLabel = root.querySelector("[data-replay-selected-player]");
+  if (selectedPlayerLabel) selectedPlayerLabel.textContent = selectedPlayer?.name || match.playerName;
+
+  const map = root.querySelector(".replay-map");
+  const mapWidth = map.clientWidth || 1;
+  const mapHeight = map.clientHeight || 1;
+  const zoom = state.zoom || 1;
+  const mapXPercent = (x) => 50 + (x / replay.mapSizeCm * 100 - 50) * zoom + (state.panX || 0) / mapWidth * 100;
+  const mapYPercent = (y) => 50 + (y / replay.mapSizeCm * 100 - 50) * zoom + (state.panY || 0) / mapHeight * 100;
+  let zoneSample = null;
+  let nextZoneSample = null;
+  for (const sample of replay.zones || []) {
+    if (sample.elapsedSeconds > time) {
+      nextZoneSample = sample;
+      break;
+    }
+    zoneSample = sample;
+  }
+  for (const type of ["warning", "safety"]) {
+    const circle = root.querySelector(`[data-replay-zone="${type}"]`);
+    const currentZone = zoneSample?.[type];
+    const nextZone = nextZoneSample?.[type];
+    const interval = nextZoneSample && zoneSample
+      ? nextZoneSample.elapsedSeconds - zoneSample.elapsedSeconds
+      : 0;
+    const ratio = interval > 0 ? Math.min(1, Math.max(0, (time - zoneSample.elapsedSeconds) / interval)) : 0;
+    const zone = currentZone && nextZone
+      ? {
+          x: currentZone.x + (nextZone.x - currentZone.x) * ratio,
+          y: currentZone.y + (nextZone.y - currentZone.y) * ratio,
+          radius: currentZone.radius + (nextZone.radius - currentZone.radius) * ratio,
+        }
+      : currentZone;
+    if (!circle || !zone) {
+      if (circle) circle.hidden = true;
+      continue;
+    }
+    circle.hidden = false;
+    circle.style.left = `${mapXPercent(zone.x)}%`;
+    circle.style.top = `${mapYPercent(zone.y)}%`;
+    const diameter = Math.max(0, zone.radius * 2 / replay.mapSizeCm * mapWidth * zoom);
+    circle.style.width = `${diameter}px`;
+    circle.style.height = `${diameter}px`;
+  }
+  const phaseLabel = root.querySelector("[data-replay-phase-label]");
+  if (phaseLabel) {
+    let currentPhase = null;
+    for (const change of replay.phases?.changes || []) {
+      if (change.elapsedSeconds > time) break;
+      if (!Number.isFinite(change.phase)) continue;
+      currentPhase = change.phase;
+    }
+    phaseLabel.textContent = zoneSample
+      ? (currentPhase === null ? "자기장 위치" : `페이즈 ${currentPhase} 자기장`)
+      : "자기장 정보 없음";
+  }
 
   const activeEvents = replay.events.filter((event) => time >= event.elapsedSeconds && time - event.elapsedSeconds <= 0.9);
   const pulseBySlot = new Map();
@@ -264,15 +329,11 @@ function updateReplay(root, match, state) {
       continue;
     }
     marker.hidden = false;
-    const map = root.querySelector(".replay-map");
-    const zoom = state.zoom || 1;
-    const xPercent = location.x / replay.mapSizeCm * 100;
-    const yPercent = location.y / replay.mapSizeCm * 100;
-    marker.style.left = `${50 + (xPercent - 50) * zoom + (state.panX || 0) / map.clientWidth * 100}%`;
-    marker.style.top = `${50 + (yPercent - 50) * zoom + (state.panY || 0) / map.clientHeight * 100}%`;
+    marker.style.left = `${mapXPercent(location.x)}%`;
+    marker.style.top = `${mapYPercent(location.y)}%`;
     marker.classList.toggle("is-downed", isDowned);
-    marker.classList.toggle("pulse-friendly", player.isFriendly && pulseBySlot.get(player.slot) === "friendly");
-    marker.classList.toggle("pulse-enemy", player.isFriendly && pulseBySlot.get(player.slot) === "enemy");
+    marker.classList.toggle("pulse-friendly", !isDowned && player.isFriendly && pulseBySlot.get(player.slot) === "friendly");
+    marker.classList.toggle("pulse-enemy", !isDowned && player.isFriendly && pulseBySlot.get(player.slot) === "enemy");
   }
 
 }
@@ -515,7 +576,21 @@ function renderMatches(matches) {
   for (const root of resultsBox.querySelectorAll(".match-replay[data-replay-id]")) {
     const match = matches.find((item) => item.matchId === root.dataset.replayId);
     if (!match?.replay) continue;
-    const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null };
+    if (root.closest(".match-detail")?.hidden) continue;
+    const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null, zoom: 2, panX: 0, panY: 0, speed: 1 };
+    if (!state.initialized) {
+      const searchPlayer = match.replay.players.find((player) => player.isSearchPlayer);
+      state.selectedPlayerMarker = searchPlayer?.markerId;
+      state.zoom = 2;
+      state.time = match.replay.phases?.lobby || 0;
+      const location = searchPlayer && interpolateReplayPosition(searchPlayer.positions, state.time);
+      const map = root.querySelector(".replay-map");
+      if (location && map.clientWidth && map.clientHeight) {
+        state.panX = (50 - location.x / match.replay.mapSizeCm * 100) * state.zoom / 100 * map.clientWidth;
+        state.panY = (50 - location.y / match.replay.mapSizeCm * 100) * state.zoom / 100 * map.clientHeight;
+      }
+      state.initialized = true;
+    }
     if (state.frameId) cancelAnimationFrame(state.frameId);
     state.playing = false;
     state.frameId = null;
@@ -670,6 +745,18 @@ paginationBox.addEventListener("click", (event) => {
 });
 
 resultsBox.addEventListener("click", (event) => {
+  const playerMarker = event.target.closest("[data-player-marker]");
+  if (playerMarker) {
+    const root = playerMarker.closest(".match-replay");
+    const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
+    if (!match?.replay || !root) return;
+    const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null, zoom: 2, panX: 0, panY: 0, speed: 1 };
+    state.selectedPlayerMarker = Number(playerMarker.dataset.playerMarker);
+    replayStates.set(match.matchId, state);
+    updateReplay(root, match, state);
+    return;
+  }
+
   const damageEventRow = event.target.closest("[data-replay-time]");
   if (damageEventRow) {
     const card = damageEventRow.closest(".match-card");

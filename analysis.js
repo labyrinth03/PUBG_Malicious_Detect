@@ -78,6 +78,9 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
     const aFriendly = friendlyPlayerIds.has(a.attributes?.stats?.playerId);
     const bFriendly = friendlyPlayerIds.has(b.attributes?.stats?.playerId);
     if (aFriendly !== bFriendly) return aFriendly ? -1 : 1;
+    const aSearchPlayer = a.attributes?.stats?.playerId === playerId;
+    const bSearchPlayer = b.attributes?.stats?.playerId === playerId;
+    if (aSearchPlayer !== bSearchPlayer) return aSearchPlayer ? -1 : 1;
     const aTeam = Number(teamIdByParticipantId.get(a.id));
     const bTeam = Number(teamIdByParticipantId.get(b.id));
     if (aTeam !== bTeam) return aTeam - bTeam;
@@ -94,6 +97,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
           slot: isFriendly ? friendlySlot : null,
           teamId: rawTeamId !== null && rawTeamId !== undefined && Number.isFinite(Number(rawTeamId)) ? Number(rawTeamId) : null,
           isFriendly,
+          isSearchPlayer: participant.attributes.stats.playerId === playerId,
           playerId: participant.attributes.stats.playerId,
           name: participant.attributes.stats.name,
           positions: [],
@@ -106,6 +110,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   const replayPlayersByName = new Map(replayPlayers.map((player) => [player.name.toLowerCase(), player]));
   const replayEvents = [];
   const replayPhases = [];
+  const replayZones = [];
   const replayPlayerForCharacter = (character) => {
     const byId = character?.accountId ? replayPlayersById.get(character.accountId) : null;
     return byId || replayPlayersByName.get(character?.name?.toLowerCase()) || null;
@@ -137,6 +142,33 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   const telemetryData = await fetchTelemetry(telemetryURL);
   if (!Array.isArray(telemetryData) || telemetryData.length === 0) throw new Error("Telemetry 데이터 누락");
   for (const event of telemetryData) {
+    if (replayMapSizeCm && event._T === "LogGameStatePeriodic") {
+      const elapsedSeconds = elapsedSecondsAt(event);
+      const gameState = event.gameState || {};
+      if (elapsedSeconds !== null) {
+        const safetyCenter = getValidLocation({ location: gameState.safetyZonePosition }, replayMapSizeCm);
+        const warningCenter = getValidLocation({ location: gameState.poisonGasWarningPosition }, replayMapSizeCm);
+        replayZones.push({
+          elapsedSeconds,
+          safety: safetyCenter && Number.isFinite(gameState.safetyZoneRadius)
+            ? { ...safetyCenter, radius: gameState.safetyZoneRadius }
+            : null,
+          warning: warningCenter && Number.isFinite(gameState.poisonGasWarningRadius)
+            ? { ...warningCenter, radius: gameState.poisonGasWarningRadius }
+            : null,
+        });
+      }
+      continue;
+    }
+
+    if (replayMapSizeCm && event._T === "LogPhaseChange") {
+      const elapsedSeconds = elapsedSecondsAt(event);
+      if (elapsedSeconds !== null && Number.isFinite(Number(event.phase))) {
+        replayPhases.push({ phase: Number(event.phase), elapsedSeconds });
+      }
+      continue;
+    }
+
     if (replayMapSizeCm && event._T === "LogPlayerPosition") {
       const replayPlayer = replayPlayerForCharacter(event.character);
       const location = getValidLocation(event.character, replayMapSizeCm);
@@ -317,6 +349,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   }
   replayEvents.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
   replayPhases.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
+  replayZones.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
   const firstPositionTime = Math.min(...replayPlayers.flatMap((player) => player.positions.map((position) => position.elapsedSeconds)), Infinity);
   const aircraftTypes = ["BP_Aircraft_C", "BP_Aircraft", "Aircraft", "Plane"];
   const friendlyReplayPlayers = replayPlayers.filter((player) => player.isFriendly);
@@ -357,11 +390,13 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
           ),
           players: replayPlayers,
           events: replayEvents,
+          zones: replayZones,
           phases: {
             lobby: lobbyTime,
             plane: planeTime,
             planeExit: planeExitTime,
             landing: latestLandingTime || null,
+            changes: replayPhases,
           },
         }
       : null,

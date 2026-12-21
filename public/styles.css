@@ -829,7 +829,6 @@ nav a:hover {
   inset:0;
   transform:translate(var(--replay-pan-x,0px),var(--replay-pan-y,0px)) scale(var(--replay-zoom,1));
   transform-origin:center;
-  transition:transform .18s ease;
   user-select:none;
   -webkit-user-select:none;
   -webkit-user-drag:none
@@ -846,8 +845,24 @@ nav a:hover {
 .replay-markers {
   position:absolute;
   inset:0;
+  z-index:2;
   pointer-events:none
 }
+.replay-zones {
+  position:absolute;
+  inset:0;
+  z-index:1;
+  pointer-events:none
+}
+.replay-zone {
+  position:absolute;
+  transform:translate(-50%,-50%);
+  border:2px solid;
+  border-radius:50%;
+  pointer-events:none
+}
+.replay-zone-warning { border-color:#4b9dffb8; background:#247bff12 }
+.replay-zone-safety { border-color:#d8f3a8e0; background:#b7ed5d15 }
 .replay-player-marker,.replay-player-legend i {
   display:grid;
   place-items:center;
@@ -872,7 +887,8 @@ nav a:hover {
   font-size:9px;
   line-height:1;
   transform:translate(-50%,-50%);
-  transition:left .12s linear,top .12s linear,opacity .2s ease
+  pointer-events:auto;
+  cursor:pointer
 }
 .replay-player-marker>span {
   display:block;
@@ -883,12 +899,16 @@ nav a:hover {
   text-align:center;
   white-space:nowrap
 }
-.player-slot-1 { background:#f4c544 }
-.player-slot-2 { background:#f58635 }
-.player-slot-3 { background:#4c9eff }
-.player-slot-4 { background:#55c989 }
-.replay-enemy-marker { background:var(--enemy-color,#e84a5f) }
-.replay-player-marker.is-downed>span { color:#ff3434 }
+.player-slot-1 { --team-color:#f4c544; background:var(--team-color) }
+.player-slot-2 { --team-color:#f58635; background:var(--team-color) }
+.player-slot-3 { --team-color:#4c9eff; background:var(--team-color) }
+.player-slot-4 { --team-color:#55c989; background:var(--team-color) }
+.replay-enemy-marker { background:var(--team-color,#a65de0) }
+.replay-player-marker.is-downed { animation:replay-downed-pulse .65s ease-in-out infinite alternate }
+@keyframes replay-downed-pulse {
+  from { background:var(--team-color); box-shadow:0 0 0 1px #ffffffb0,0 0 7px #1119 }
+  to { background:#a60000; border-color:#ff2525; box-shadow:0 0 0 5px #e00000c9,0 0 14px #f00 }
+}
 .replay-player-marker.pulse-friendly { animation:replay-friendly-pulse .9s ease-out }
 .replay-player-marker.pulse-enemy { animation:replay-enemy-pulse .9s ease-out }
 @keyframes replay-friendly-pulse {
@@ -904,7 +924,29 @@ nav a:hover {
   top:10px;
   right:10px;
   display:flex;
+  z-index:4;
   gap:5px
+}
+.replay-phase-badge,.replay-selected-player {
+  position:absolute;
+  z-index:3;
+  padding:5px 9px;
+  border:1px solid #ffffff35;
+  border-radius:5px;
+  background:#111820df;
+  color:#f2f4f6;
+  font-size:11px;
+  pointer-events:none
+}
+.replay-phase-badge { top:10px; left:10px }
+.replay-selected-player {
+  bottom:10px;
+  left:50%;
+  max-width:calc(100% - 30px);
+  transform:translateX(-50%);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap
 }
 .replay-zoom-controls button,.replay-phase-controls button {
   border:1px solid #ffffff3a;
@@ -980,6 +1022,8 @@ nav a:hover {
 }
 .friendly-hit-key { background:#ff4141 }
 .enemy-hit-key { background:#278bff }
+.safe-zone-key { border:1px solid #d8f3a8; background:#b7ed5d35 }
+.warning-zone-key { border:1px solid #4b9dff; background:#247bff35 }
 .replay-slot-note { color:#929ba6; font-size:11px }
 .replay-controls {
   display:flex;

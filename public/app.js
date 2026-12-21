@@ -150,8 +150,8 @@ function renderMatchReplay(match) {
       <div class="replay-map" role="group" tabindex="0" aria-label="${escapeHtml(match.mapName)} 플레이어 위치 지도. 좌클릭하면 휠 확대 모드가 활성화됩니다.">
         <div class="replay-map-content">
           <img src="/maps/community-review/${mapFile}.webp" alt="${escapeHtml(match.mapName)} 2D 지도" loading="lazy" draggable="false" />
-          <div class="replay-markers">${markers}</div>
         </div>
+        <div class="replay-markers">${markers}</div>
         ${replay.players.every((player) => player.positions.length === 0) ? '<div class="replay-no-positions">이 매치의 팀원 위치 기록을 찾을 수 없습니다.</div>' : ""}
         <div class="replay-zoom-controls" aria-label="지도 확대 축소">
           <button type="button" data-replay-zoom="in" aria-label="지도 확대">+</button>
@@ -253,22 +253,26 @@ function updateReplay(root, match, state) {
     if (!marker) continue;
     const lifeState = replayLifeState(player, time);
     const isDead = lifeState?.type === "death";
-    const deadPosition = isDead
-      ? (Number.isFinite(lifeState.x) && Number.isFinite(lifeState.y)
-          ? lifeState
-          : interpolateReplayPosition(player.positions.filter((position) => position.elapsedSeconds <= lifeState.elapsedSeconds), lifeState.elapsedSeconds))
-      : null;
-    const location = deadPosition || exactPositionBySlot.get(player.slot) || interpolateReplayPosition(player.positions, time);
+    if (isDead) {
+      marker.hidden = true;
+      continue;
+    }
+    const isDowned = lifeState?.type === "downed";
+    const location = exactPositionBySlot.get(player.slot) || interpolateReplayPosition(player.positions, time);
     if (!location) {
       marker.hidden = true;
       continue;
     }
     marker.hidden = false;
-    marker.style.left = `${Math.min(100, Math.max(0, location.x / replay.mapSizeCm * 100))}%`;
-    marker.style.top = `${Math.min(100, Math.max(0, location.y / replay.mapSizeCm * 100))}%`;
-    marker.classList.toggle("is-dead", isDead);
-    marker.classList.toggle("pulse-friendly", player.isFriendly && !isDead && pulseBySlot.get(player.slot) === "friendly");
-    marker.classList.toggle("pulse-enemy", player.isFriendly && !isDead && pulseBySlot.get(player.slot) === "enemy");
+    const map = root.querySelector(".replay-map");
+    const zoom = state.zoom || 1;
+    const xPercent = location.x / replay.mapSizeCm * 100;
+    const yPercent = location.y / replay.mapSizeCm * 100;
+    marker.style.left = `${50 + (xPercent - 50) * zoom + (state.panX || 0) / map.clientWidth * 100}%`;
+    marker.style.top = `${50 + (yPercent - 50) * zoom + (state.panY || 0) / map.clientHeight * 100}%`;
+    marker.classList.toggle("is-downed", isDowned);
+    marker.classList.toggle("pulse-friendly", player.isFriendly && pulseBySlot.get(player.slot) === "friendly");
+    marker.classList.toggle("pulse-enemy", player.isFriendly && pulseBySlot.get(player.slot) === "enemy");
   }
 
 }
@@ -715,7 +719,7 @@ resultsBox.addEventListener("click", (event) => {
     const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
     if (!match?.replay || !root) return;
     const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null, zoom: 1, panX: 0, panY: 0 };
-    if (zoomButton.dataset.replayZoom === "in") state.zoom = Math.min(5, (state.zoom || 1) + 0.5);
+    if (zoomButton.dataset.replayZoom === "in") state.zoom = Math.min(20, (state.zoom || 1) + 1);
     else if (zoomButton.dataset.replayZoom === "out") state.zoom = Math.max(1, (state.zoom || 1) - 0.5);
     else { state.zoom = 1; state.panX = 0; state.panY = 0; }
     const maxPanX = root.querySelector(".replay-map").clientWidth * (state.zoom - 1) / 2;
@@ -842,7 +846,7 @@ resultsBox.addEventListener("wheel", (event) => {
   event.preventDefault();
   const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null, zoom: 1, panX: 0, panY: 0, speed: 1 };
   const oldZoom = state.zoom || 1;
-  const newZoom = Math.max(1, Math.min(5, oldZoom * (event.deltaY < 0 ? 1.2 : 1 / 1.2)));
+  const newZoom = Math.max(1, Math.min(20, oldZoom * (event.deltaY < 0 ? 1.25 : 1 / 1.25)));
   const rect = map.getBoundingClientRect();
   const pointerX = event.clientX - rect.left - rect.width / 2;
   const pointerY = event.clientY - rect.top - rect.height / 2;

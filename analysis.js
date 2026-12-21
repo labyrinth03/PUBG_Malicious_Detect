@@ -184,6 +184,20 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
       continue;
     }
 
+    if (replayMapSizeCm && event._T === "LogPlayerMakeGroggy") {
+      const replayPlayer = replayPlayerForCharacter(event.victim);
+      const elapsedSeconds = elapsedSecondsAt(event);
+      if (replayPlayer && elapsedSeconds !== null) replayPlayer.lifeEvents.push({ type: "downed", elapsedSeconds });
+      continue;
+    }
+
+    if (replayMapSizeCm && event._T === "LogPlayerRevive") {
+      const replayPlayer = replayPlayerForCharacter(event.victim);
+      const elapsedSeconds = elapsedSecondsAt(event);
+      if (replayPlayer && elapsedSeconds !== null) replayPlayer.lifeEvents.push({ type: "revived", elapsedSeconds });
+      continue;
+    }
+
     if (replayMapSizeCm && event._T === "LogPlayerRedeploy") {
       const replayPlayer = replayPlayerForCharacter(event.character);
       const elapsedSeconds = elapsedSecondsAt(event);

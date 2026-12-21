@@ -863,13 +863,13 @@ nav a:hover {
 }
 .replay-player-marker {
   position:absolute;
-  width:10px!important;
-  height:10px!important;
-  min-width:10px;
-  min-height:10px;
+  width:20px!important;
+  height:20px!important;
+  min-width:20px;
+  min-height:20px;
   padding:0;
   border-width:1px;
-  font-size:6px;
+  font-size:9px;
   line-height:1;
   transform:translate(-50%,-50%);
   transition:left .12s linear,top .12s linear,opacity .2s ease
@@ -878,8 +878,8 @@ nav a:hover {
   display:block;
   width:100%;
   overflow:hidden;
-  font-size:5px;
-  line-height:8px;
+  font-size:8px;
+  line-height:18px;
   text-align:center;
   white-space:nowrap
 }
@@ -888,10 +888,7 @@ nav a:hover {
 .player-slot-3 { background:#4c9eff }
 .player-slot-4 { background:#55c989 }
 .replay-enemy-marker { background:var(--enemy-color,#e84a5f) }
-.replay-player-marker.is-dead {
-  filter:grayscale(1);
-  opacity:.48
-}
+.replay-player-marker.is-downed>span { color:#ff3434 }
 .replay-player-marker.pulse-friendly { animation:replay-friendly-pulse .9s ease-out }
 .replay-player-marker.pulse-enemy { animation:replay-enemy-pulse .9s ease-out }
 @keyframes replay-friendly-pulse {
@@ -1344,7 +1341,7 @@ nav a:hover {
     padding:0 18px 18px
   }
   .match-replay { padding:18px }
-  .replay-player-marker { width:10px!important; height:10px!important; font-size:6px }
+  .replay-player-marker { width:20px!important; height:20px!important; font-size:9px }
   .replay-controls { gap:8px }
   .replay-time { font-size:10px }
   .replay-player-legend { gap:8px 12px }

@@ -109,6 +109,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   const replayPlayersById = new Map(replayPlayers.map((player) => [player.playerId, player]));
   const replayPlayersByName = new Map(replayPlayers.map((player) => [player.name.toLowerCase(), player]));
   const replayEvents = [];
+  const replayKillEvents = [];
   const replayPhases = [];
   const replayZones = [];
   let replayZonePhaseOptions = [];
@@ -216,6 +217,13 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
     if (replayMapSizeCm && (event._T === "LogPlayerKill" || event._T === "LogPlayerKillV2")) {
       const replayPlayer = replayPlayerForCharacter(event.victim);
       const elapsedSeconds = elapsedSecondsAt(event);
+      if (elapsedSeconds !== null) replayKillEvents.push({
+        type: "kill",
+        elapsedSeconds,
+        attackerName: event.killer?.name || "자기장",
+        victimName: event.victim?.name || "알 수 없음",
+        weapon: DAMAGE_CAUSE_NAMES[event.damageCauserName] || event.damageCauserName || event.victimWeapon || "알 수 없음",
+      });
       if (replayPlayer && elapsedSeconds !== null) {
         const location = getValidLocation(event.victim, replayMapSizeCm);
         replayPlayer.lifeEvents.push({
@@ -230,6 +238,13 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
     if (replayMapSizeCm && event._T === "LogPlayerMakeGroggy") {
       const replayPlayer = replayPlayerForCharacter(event.victim);
       const elapsedSeconds = elapsedSecondsAt(event);
+      if (elapsedSeconds !== null) replayKillEvents.push({
+        type: "down",
+        elapsedSeconds,
+        attackerName: event.attacker?.name || "알 수 없음",
+        victimName: event.victim?.name || "알 수 없음",
+        weapon: DAMAGE_CAUSE_NAMES[event.damageCauserName] || event.damageCauserName || "알 수 없음",
+      });
       if (replayPlayer && elapsedSeconds !== null) replayPlayer.lifeEvents.push({ type: "downed", elapsedSeconds });
       continue;
     }
@@ -359,6 +374,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
     delete replayPlayer.playerId;
   }
   replayEvents.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
+  replayKillEvents.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
   replayPhases.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
   replayZones.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
   const firstPositionTime = Math.min(...replayPlayers.flatMap((player) => player.positions.map((position) => position.elapsedSeconds)), Infinity);
@@ -401,6 +417,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
           ),
           players: replayPlayers,
           events: replayEvents,
+          killEvents: replayKillEvents,
           zones: replayZones,
           zonePhaseOptions: replayZonePhaseOptions,
           phases: {

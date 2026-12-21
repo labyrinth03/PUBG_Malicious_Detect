@@ -929,6 +929,21 @@ nav a:hover {
   transform:translateX(-50%);
   pointer-events:none
 }
+.replay-vehicle-indicator {
+  position:absolute;
+  top:-8px;
+  right:-8px;
+  display:none;
+  width:15px;
+  height:13px;
+  padding:2px;
+  border:1px solid #ffffffb0;
+  border-radius:4px;
+  background:#17212b;
+  color:#fff
+}
+.replay-vehicle-indicator svg { display:block; width:100%; height:100%; fill:currentColor }
+.replay-player-marker.is-in-vehicle .replay-vehicle-indicator { display:block }
 .player-slot-1 { --team-color:#f4c544; background:var(--team-color) }
 .player-slot-2 { --team-color:#f58635; background:var(--team-color) }
 .player-slot-3 { --team-color:#4c9eff; background:var(--team-color) }
@@ -957,7 +972,7 @@ nav a:hover {
   z-index:4;
   gap:5px
 }
-.replay-phase-badge,.replay-selected-player {
+.replay-phase-badge {
   position:absolute;
   z-index:3;
   padding:5px 9px;
@@ -969,14 +984,39 @@ nav a:hover {
   pointer-events:none
 }
 .replay-phase-badge { top:10px; left:10px }
-.replay-selected-player {
-  bottom:54px;
-  left:50%;
-  max-width:calc(100% - 30px);
-  transform:translateX(-50%);
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap
+.replay-killfeed {
+  position:absolute;
+  top:43px;
+  left:10px;
+  z-index:3;
+  display:grid;
+  gap:4px;
+  max-width:min(360px,calc(100% - 20px));
+  pointer-events:none
+}
+.replay-killfeed-item {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  width:max-content;
+  max-width:100%;
+  padding:4px 7px;
+  border:1px solid #ffffff28;
+  border-radius:4px;
+  background:#111820d9;
+  color:#f2f4f6;
+  font-size:11px;
+  line-height:1.2
+}
+.replay-killfeed-status { color:#ffcd52; font-size:10px; font-weight:800 }
+.replay-killfeed-item.is-kill .replay-killfeed-status { color:#ff7777 }
+.replay-killfeed-name { overflow:hidden; max-width:100px; text-overflow:ellipsis; white-space:nowrap }
+.replay-killfeed-icon { display:grid; place-items:center; width:24px; height:17px; flex:none }
+.replay-killfeed-icon svg { width:22px; height:16px; fill:#fff }
+.replay-killfeed-icon.weapon-special svg { width:15px; height:15px }
+.replay-killfeed-icon.weapon-melee svg { fill:#e9edf2 }
+.replay-killfeed-icon.weapon-unknown svg { opacity:.65 }
+.replay-killfeed:empty { display:none
 }
 .replay-zoom-controls button,.replay-phase-controls button {
   border:1px solid #ffffff3a;

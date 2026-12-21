@@ -150,6 +150,23 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   if (!telemetryURL) throw new Error("Telemetry URL 누락");
   const telemetryData = await fetchTelemetry(telemetryURL);
   if (!Array.isArray(telemetryData) || telemetryData.length === 0) throw new Error("Telemetry 데이터 누락");
+  const damageCauseByAttackId = new Map();
+  const teamIdByPlayerName = new Map();
+  for (const participant of participants) {
+    const name = participant.attributes?.stats?.name;
+    const teamId = teamIdByParticipantId.get(participant.id);
+    if (name && teamId !== undefined) teamIdByPlayerName.set(name, teamId);
+  }
+  for (const event of telemetryData) {
+    const cause = String(event.damageCauserName || "").trim();
+    if (event._T === "LogPlayerTakeDamage" && event.attackId !== undefined && event.attackId !== null && cause && !/^(none|unknown)$/i.test(cause)) {
+      damageCauseByAttackId.set(String(event.attackId), cause);
+    }
+  }
+  const usableDamageCause = (...values) => values.find((value) => {
+    const cause = String(value || "").trim();
+    return cause && !/^(none|unknown)$/i.test(cause);
+  }) || "Unknown";
   for (const event of telemetryData) {
     if (replayMapSizeCm && event._T === "LogMatchStart") {
       try {
@@ -199,14 +216,14 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
       if (replayPlayer && location && elapsedSeconds !== null) {
         const previousPosition = replayPlayer.positions.at(-1);
         const sampleInterval = replayPlayer.isFriendly ? 0.8 : 2;
-        const vehicleId = event.vehicle?.vehicleType || event.vehicle?.vehicleId || null;
+          const vehicleId = event.vehicle?.vehicleType || event.vehicle?.vehicleId || null;
         const movementChanged = previousPosition && String(previousPosition.vehicleId || "") !== String(vehicleId || "");
         if (!previousPosition || movementChanged || elapsedSeconds - previousPosition.elapsedSeconds >= sampleInterval) {
           replayPlayer.positions.push({
             elapsedSeconds,
             ...location,
             vehicleId,
-            vehicleName: DAMAGE_CAUSE_NAMES[vehicleId] || vehicleId || null,
+            vehicleName: vehicleId || null,
           });
         }
       }
@@ -233,17 +250,30 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
       const replayPlayer = replayPlayerForCharacter(event.victim);
       const elapsedSeconds = elapsedSecondsAt(event);
       if (elapsedSeconds !== null) {
-        const weaponCode = event.finishDamageInfo?.damageCauserName
-          || event.killerDamageInfo?.damageCauserName
-          || event.dBNODamageInfo?.damageCauserName
-          || event.damageCauserName
-          || event.victimWeapon;
+        const attackerCharacter = event.finisher || event.killer || event.dBNOMaker;
+        const replayAttacker = replayPlayerForCharacter(event.finisher)
+          || replayPlayerForCharacter(event.killer)
+          || replayPlayerForCharacter(event.dBNOMaker);
+        const weaponCode = usableDamageCause(
+          event.finishDamageInfo?.damageCauserName,
+          event.killerDamageInfo?.damageCauserName,
+          event.dBNODamageInfo?.damageCauserName,
+          event.damageCauserName,
+          damageCauseByAttackId.get(String(event.attackId))
+        );
         replayKillEvents.push({
           type: "kill",
           elapsedSeconds,
-          attackerName: event.finisher?.name || event.killer?.name || event.dBNOMaker?.name || "자기장",
+          attackerName: attackerCharacter?.name || "자기장",
           victimName: event.victim?.name || "알 수 없음",
-          weaponCode: weaponCode || "Unknown",
+          attackerMarkerId: replayAttacker?.markerId ?? null,
+          victimMarkerId: replayPlayer?.markerId ?? null,
+          isTeamkill: Boolean(replayAttacker && replayPlayer && replayAttacker.markerId !== replayPlayer.markerId
+            && replayAttacker.teamId !== null && replayAttacker.teamId === replayPlayer.teamId)
+            || Boolean(attackerCharacter?.name && attackerCharacter.name !== event.victim?.name
+              && teamIdByPlayerName.has(attackerCharacter.name)
+              && teamIdByPlayerName.get(attackerCharacter.name) === teamIdByPlayerName.get(event.victim?.name)),
+          weaponCode,
           weapon: DAMAGE_CAUSE_NAMES[weaponCode] || weaponCode || "알 수 없음",
         });
       }
@@ -261,13 +291,22 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
     if (replayMapSizeCm && event._T === "LogPlayerMakeGroggy") {
       const replayPlayer = replayPlayerForCharacter(event.victim);
       const elapsedSeconds = elapsedSecondsAt(event);
+      const replayAttacker = replayPlayerForCharacter(event.attacker);
+      const weaponCode = usableDamageCause(event.damageCauserName, damageCauseByAttackId.get(String(event.attackId)));
       if (elapsedSeconds !== null) replayKillEvents.push({
         type: "down",
         elapsedSeconds,
         attackerName: event.attacker?.name || "알 수 없음",
         victimName: event.victim?.name || "알 수 없음",
-        weaponCode: event.damageCauserName || "Unknown",
-        weapon: DAMAGE_CAUSE_NAMES[event.damageCauserName] || event.damageCauserName || "알 수 없음",
+        attackerMarkerId: replayAttacker?.markerId ?? null,
+        victimMarkerId: replayPlayer?.markerId ?? null,
+        isTeamkill: Boolean(replayAttacker && replayPlayer && replayAttacker.markerId !== replayPlayer.markerId
+          && replayAttacker.teamId !== null && replayAttacker.teamId === replayPlayer.teamId)
+          || Boolean(event.attacker?.name && event.attacker.name !== event.victim?.name
+            && teamIdByPlayerName.has(event.attacker.name)
+            && teamIdByPlayerName.get(event.attacker.name) === teamIdByPlayerName.get(event.victim?.name)),
+        weaponCode,
+        weapon: DAMAGE_CAUSE_NAMES[weaponCode] || weaponCode || "알 수 없음",
       });
       if (replayPlayer && elapsedSeconds !== null) replayPlayer.lifeEvents.push({ type: "downed", elapsedSeconds });
       continue;

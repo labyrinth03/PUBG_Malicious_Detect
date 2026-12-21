@@ -142,7 +142,19 @@ function renderMatchReplay(match) {
         <svg class="movement-plane" viewBox="0 0 20 16"><path d="m1 9 7-2 2-6 2-.5.3 6.1 6.7 1.2v1.5l-6.8.4-.9 5.1-1.5.2-.8-4.8-6.1.4z"/></svg>
         <svg class="movement-car" viewBox="0 0 20 14"><path d="M3 5.2 4.5 2h11l1.5 3.2 2 1.2v5.1h-2.1a2 2 0 0 1-3.8 0H7a2 2 0 0 1-3.8 0H1V6.4l2-1.2ZM5.3 4.5h9.4l-.8-1.3H6.1l-.8 1.3Z"/><circle cx="5.1" cy="10" r="1"/><circle cx="14.9" cy="10" r="1"/></svg>
         <svg class="movement-parachute" viewBox="0 0 20 16"><path d="M1 7a9 6 0 0 1 18 0h-2a2 2 0 0 0-4 0h-2a2 2 0 0 0-4 0H5a2 2 0 0 0-4 0Zm8 0h2l1.4 6.2 2.6 1.3-.5 1-4.5-1.1-4.5 1.1-.5-1 2.6-1.3L9 7Z"/></svg>
-        <img class="movement-specific" alt="" />
+        <svg class="movement-glider" viewBox="0 0 20 16"><path d="M1 7 8 5l2-4 2 4 7 2-7 1-2 6-2-6zM9 8h2"/></svg>
+        <svg class="movement-motorcycle" viewBox="0 0 20 16"><circle cx="4" cy="12" r="2.5"/><circle cx="16" cy="12" r="2.5"/><path d="m4 12 3-5h4l3 5m-5-5 2-3h3l2 3M7 7l-2-2H3M10 4h2"/></svg>
+        <svg class="movement-boat" viewBox="0 0 20 16"><path d="M2 9h16l-3 5H5zM9 2h2v7H9zM11 3l5 5h-5zM2 15q2-2 4 0t4 0 4 0 4 0"/></svg>
+        <svg class="movement-armored" viewBox="0 0 20 16"><path d="M2 6h14l2 3v3H2zM5 4h8l2 2H4zM3 13h14M5 13v2m3-2v2m3-2v2m3-2v2M10 6V3h2v3"/></svg>
+        <svg class="movement-truck" viewBox="0 0 20 16"><path d="M1 3h11v9H1zM12 6h4l3 3v3h-7zM4 12a2 2 0 1 0 0 .1Zm11 0a2 2 0 1 0 0 .1Z"/></svg>
+        <svg class="movement-train" viewBox="0 0 20 16"><path d="M4 1h12a2 2 0 0 1 2 2v9H2V3a2 2 0 0 1 2-2ZM5 3v4h4V3zm6 0v4h4V3zM5 12l-2 3m12-3 2 3M2 9h16"/></svg>
+        <svg class="movement-quad" viewBox="0 0 20 16"><circle cx="4" cy="12" r="2"/><circle cx="16" cy="12" r="2"/><path d="M2 9h4l2-3h4l2 3h4v2h-5l-2-2H9l-2 3H4M7 5h5"/></svg>
+        <svg class="movement-snowmobile" viewBox="0 0 20 16"><path d="M3 12h13l2 2H4zM5 10l2-5h4l4 5M7 5h4M13 9h3M3 15h14"/></svg>
+        <svg class="movement-sportscar" viewBox="0 0 20 16"><circle cx="5" cy="12" r="2"/><circle cx="15" cy="12" r="2"/><path d="M1 10h2l3-4 4-2h4l4 4 2 1v3h-1a2 2 0 0 0-4 0H7a2 2 0 0 0-4 0H1zM7 6l-2 3h10l-2-3z"/></svg>
+        <svg class="movement-suv" viewBox="0 0 20 16"><circle cx="5" cy="12" r="2"/><circle cx="15" cy="12" r="2"/><path d="M1 8h2l2-4h9l3 4 2 1v4h-2a2 2 0 0 0-4 0H7a2 2 0 0 0-4 0H1zM6 6h7l2 2H5z"/></svg>
+        <svg class="movement-buggy" viewBox="0 0 20 16"><circle cx="4" cy="12" r="2"/><circle cx="16" cy="12" r="2"/><path d="M2 9h16M5 9l2-5h6l3 5M7 4l-2-2m8 2 2-2M8 9v2m4-2v2"/></svg>
+        <svg class="movement-bicycle" viewBox="0 0 20 16"><circle cx="4" cy="12" r="3"/><circle cx="16" cy="12" r="3"/><path d="m4 12 4-6 4 6H4l3-4h5l4 4m-7-6H7m4 0h2"/></svg>
+        <svg class="movement-tuk" viewBox="0 0 20 16"><circle cx="5" cy="12" r="2"/><circle cx="15" cy="12" r="2"/><path d="M2 7h13l3 3v3h-1a2 2 0 0 0-4 0H7a2 2 0 0 0-4 0H2zM5 7V4h7v3M13 4h2v3"/></svg>
       </i>
       <small class="replay-player-name">${escapeHtml(player.name)}</small>
     </span>
@@ -364,8 +376,8 @@ function updateReplay(root, match, state) {
     if (killfeed.dataset.signature !== signature) {
       killfeed.dataset.signature = signature;
       killfeed.innerHTML = visibleKillEvents.map((event) => `
-        <div class="replay-killfeed-item ${event.type === "down" ? "is-down" : "is-kill"}">
-          <span class="replay-killfeed-status">${event.type === "down" ? "기절" : "처치"}</span>
+        <div class="replay-killfeed-item ${event.type === "down" ? "is-down" : "is-kill"} ${event.isTeamkill ? "is-teamkill" : ""}" data-replay-kill-event data-replay-time="${event.elapsedSeconds}" data-attacker-marker="${event.attackerMarkerId ?? ""}" role="button" tabindex="0" aria-label="${event.isTeamkill ? "팀킬, " : ""}${event.attackerName}의 ${event.type === "down" ? "기절" : "처치"} 로그">
+          <span class="replay-killfeed-status">${event.isTeamkill ? "팀킬" : event.type === "down" ? "기절" : "처치"}</span>
           <span class="replay-killfeed-name">${escapeHtml(event.attackerName)}</span>
           ${renderReplayWeaponIcon(event)}
           <span class="replay-killfeed-name">${escapeHtml(event.victimName)}</span>
@@ -399,7 +411,10 @@ function updateReplay(root, match, state) {
     if (!marker) continue;
     const lifeState = replayLifeState(player, time);
     const isDead = lifeState?.type === "death";
-    if (isDead) {
+    const isFocusedKillAttacker = state.focusedKillTime !== undefined
+      && state.followPlayerMarker === player.markerId
+      && time >= state.focusedKillTime;
+    if (isDead && !isFocusedKillAttacker) {
       marker.hidden = true;
       continue;
     }
@@ -414,24 +429,26 @@ function updateReplay(root, match, state) {
     marker.style.top = `${mapYPercent(location.y)}%`;
     const movementType = replayMovementType(player, time, replay, location);
     marker.classList.toggle("is-aircraft", movementType === "aircraft");
-    marker.classList.toggle("is-in-vehicle", movementType === "vehicle");
+    marker.classList.toggle("is-glider", movementType === "glider");
+    marker.classList.toggle("is-in-vehicle", ["vehicle", "motorcycle", "boat", "armored", "truck", "train", "quad", "snowmobile", "sportscar", "suv", "buggy", "bicycle", "tuk"].includes(movementType));
+    marker.classList.toggle("is-generic-vehicle", movementType === "vehicle");
+    marker.classList.toggle("is-motorcycle", movementType === "motorcycle");
+    marker.classList.toggle("is-boat", movementType === "boat");
+    marker.classList.toggle("is-armored", movementType === "armored");
+    marker.classList.toggle("is-truck", movementType === "truck");
+    marker.classList.toggle("is-train", movementType === "train");
+    marker.classList.toggle("is-quad", movementType === "quad");
+    marker.classList.toggle("is-snowmobile", movementType === "snowmobile");
+    marker.classList.toggle("is-sportscar", movementType === "sportscar");
+    marker.classList.toggle("is-suv", movementType === "suv");
+    marker.classList.toggle("is-buggy", movementType === "buggy");
+    marker.classList.toggle("is-bicycle", movementType === "bicycle");
+    marker.classList.toggle("is-tuk", movementType === "tuk");
     marker.classList.toggle("is-parachuting", movementType === "parachute");
-    const movementImage = marker.querySelector(".movement-specific");
-    if (movementImage) {
-      const imageUrl = movementType === "vehicle" && location.vehicleName ? replayWeaponIconUrl(location.vehicleName) : "";
-      if (movementImage.dataset.src !== imageUrl) {
-        movementImage.dataset.src = imageUrl;
-        movementImage.hidden = !imageUrl;
-        marker.classList.remove("has-specific-vehicle-icon");
-        if (imageUrl) {
-          movementImage.src = imageUrl;
-          movementImage.onload = () => marker.classList.add("has-specific-vehicle-icon");
-          movementImage.onerror = () => { movementImage.hidden = true; marker.classList.remove("has-specific-vehicle-icon"); };
-        } else movementImage.removeAttribute("src");
-      }
-    }
     marker.title = movementType === "vehicle" ? location.vehicleName || "이동수단 탑승 중"
       : movementType === "aircraft" ? "비행기 탑승 중"
+        : movementType === "glider" ? "모터 글라이더 탑승 중"
+          : ["vehicle", "motorcycle", "boat", "armored", "truck", "train", "quad", "snowmobile", "sportscar", "suv", "buggy", "bicycle", "tuk"].includes(movementType) ? location.vehicleName || "이동수단 탑승 중"
         : movementType === "parachute" ? "낙하산 강하 중" : player.name;
     marker.classList.toggle("is-downed", isDowned);
     marker.classList.toggle("pulse-friendly", !isDowned && player.isFriendly && pulseBySlot.get(player.slot) === "friendly");
@@ -442,14 +459,17 @@ function updateReplay(root, match, state) {
 
 function replayWeaponIconKind(weapon, weaponCode = "") {
   const code = String(weaponCode || "");
-  if (/ProjGrenade/i.test(code)) return "weapon-throwable throwable-frag";
-  if (/ProjMolotov/i.test(code)) return "weapon-throwable throwable-molotov";
-  if (/ProjIncendiary/i.test(code)) return "weapon-throwable throwable-incendiary";
-  if (/ProjC4/i.test(code)) return "weapon-throwable throwable-c4";
-  if (/ProjStickyGrenade/i.test(code)) return "weapon-throwable throwable-sticky";
+  if (/Mortar_Projectile|Mortar.*Projectile/i.test(code)) return "weapon-throwable throwable-mortar";
+  if (/ProjGrenade|Grenade.*Projectile/i.test(code)) return "weapon-throwable throwable-frag";
+  if (/ProjMolotov|MolotovFire|FireEffectController|JerryCanFire|IncendiaryDebuff/i.test(code)) return "weapon-throwable throwable-molotov";
+  if (/ProjIncendiary|Incendiary.*Projectile/i.test(code)) return "weapon-throwable throwable-incendiary";
+  if (/ProjC4|C4.*Projectile/i.test(code)) return "weapon-throwable throwable-c4";
+  if (/ProjStickyGrenade|Sticky.*Projectile/i.test(code)) return "weapon-throwable throwable-sticky";
   if (/PanzerFaust.*Projectile/i.test(code)) return "weapon-throwable throwable-panzer";
   if (/Weap(Pan|Machete|Sickle|Cowbar)/i.test(code)) return "weapon-melee";
+  if (/Proj|Projectile/i.test(code) && !/^Weap/i.test(code)) return "weapon-special";
   const value = String(weapon || "");
+  if (/^(none|unknown|알 수 없음)$/i.test(value)) return "weapon-unknown";
   if (/dacia|uaz|mirado|buggy|motorcycle|motorbike|scooter|quad|rony|zima|van|porter|tukshai|coupe|brdm|truck|boat|aquarail|snowmobile|glider|vehicle/i.test(value)) return "weapon-vehicle";
   if (/grenade|molotov|c4|explosive|panzerfaust|bluezone|redzone/i.test(value)) return "weapon-special";
   if (/pan|machete|crowbar|sickle|melee/i.test(value)) return "weapon-melee";
@@ -471,6 +491,7 @@ function replayWeaponIcon(weapon, weaponCode = "") {
       "throwable-c4": "M4 3h12v11H4zM7 6h2v2H7zM11 6h2v2h-2zM7 10h6M9 1h2v2H9z",
       "throwable-sticky": "M10 1a5 5 0 0 1 5 5v2l2 2v3H3v-3l2-2V6a5 5 0 0 1 5-5zM8 5h4M8 8h4M9 13v2h2v-2",
       "throwable-panzer": "M2 6h10v4H2zM12 7h6v2h-6zM5 10h3v4H5zM16 4l2-2v2l-2 2z",
+      "throwable-mortar": "M4 2h5l2 7h4v2H8L6 5H4zM3 12h14v2H3zM5 14v2m10-2v2",
     };
     const key = [...Object.keys(iconPaths)].find((name) => kind.includes(name));
     return `<svg viewBox="0 0 20 16" aria-hidden="true"><path d="${iconPaths[key]}"/></svg>`;
@@ -494,6 +515,9 @@ function renderReplayWeaponIcon(event) {
 
 function replayWeaponIconUrl(weapon, weaponCode = "") {
   const code = String(weaponCode || "");
+  const kind = replayWeaponIconKind(weapon, code);
+  if (kind.includes("weapon-throwable")) return "";
+  if (!code || /^(none|unknown)$/i.test(code)) return "/assets/pubg-icons/Killfeed/Death.png";
   if (/WeapTurret_KillTruck_Main_C/i.test(code)) return "/assets/pubg-icons/Killfeed/Kill_Truck_Turret.png";
   const aliases = {
     WeapDuncansHK416_C: "HK416",
@@ -526,16 +550,31 @@ function replayWeaponIconUrl(weapon, weaponCode = "") {
   if (/ferry|cargoShip/i.test(code)) return "/assets/pubg-icons/Killfeed/Ferry.png";
   if (/train/i.test(code)) return "/assets/pubg-icons/Killfeed/Train.png";
   if (/killtruck|kill_truck/i.test(code)) return "/assets/pubg-icons/Killfeed/Kill_Truck.png";
-  if (/vehicle|^bp_|^uaz_|^dacia_|^buggy_|^mirado_|^boat_/i.test(code) || /vehicle|dacia|uaz|mirado|buggy|motorcycle|boat/i.test(weapon)) {
+  if (/^(BP_ATV|BP_BRDM|BP_Bear|BP_Bicycle|BP_Blanc|BP_Coupe|BP_Dirtbike|BP_M_Rony|BP_Mirado|BP_Motorbike|BP_Motorglider|BP_Niva|BP_PickupTruck|BP_PonyCoupe|BP_Porter|BP_Scooter|BP_Snowbike|BP_Snowmobile|BP_TukTuk|BP_Van|Boat|PG117|AquaRail|Buggy|Dacia|Uaz|AirBoat|BP_LootTruck)/i.test(code)
+    || /vehicle|dacia|uaz|mirado|buggy|motorcycle|boat|glider|truck|tukshai/i.test(weapon)) {
     return "/assets/pubg-icons/Killfeed/Vehicle.png";
   }
   if (/player|pawn/i.test(code) || /punch/i.test(weapon)) return "/assets/pubg-icons/Killfeed/Punch.png";
-  return "";
+  return "/assets/pubg-icons/Killfeed/Death.png";
 }
 
 function replayMovementKind(vehicleId) {
   const value = String(vehicleId || "");
-  if (/aircraft|airplane|plane|bp_aircraft|motorglider|glider/i.test(value)) return "aircraft";
+  if (/parachute/i.test(value)) return "parachute";
+  if (/motorglider|glider/i.test(value)) return "glider";
+  if (/aircraft|airplane|plane|bp_aircraft/i.test(value)) return "aircraft";
+  if (/train/i.test(value)) return "train";
+  if (/boat|aquarail|pg117|airboat/i.test(value)) return "boat";
+  if (/motorbike|motorcycle|scooter|dirtbike/i.test(value)) return "motorcycle";
+  if (/snowmobile|snowbike/i.test(value)) return "snowmobile";
+  if (/atv|quad/i.test(value)) return "quad";
+  if (/brdm|armored/i.test(value)) return "armored";
+  if (/pickup|porter|van|truck|loottruck/i.test(value)) return "truck";
+  if (/bicycle/i.test(value)) return "bicycle";
+  if (/buggy/i.test(value)) return "buggy";
+  if (/tuktuk|tukshai/i.test(value)) return "tuk";
+  if (/mirado|coupe|pony/i.test(value)) return "sportscar";
+  if (/uaz|niva|blanc/i.test(value)) return "suv";
   return value && !/^(none|invalid)$/i.test(value) ? "vehicle" : "none";
 }
 
@@ -983,6 +1022,32 @@ resultsBox.addEventListener("click", (event) => {
     return;
   }
 
+  const killfeedRow = event.target.closest("[data-replay-kill-event]");
+  if (killfeedRow) {
+    const root = killfeedRow.closest(".match-replay");
+    const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
+    if (!match?.replay || !root) return;
+    const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null, zoom: 2, panX: 0, panY: 0, speed: 1 };
+    state.playing = false;
+    if (state.frameId) cancelAnimationFrame(state.frameId);
+    state.frameId = null;
+    state.lastFrame = null;
+    state.time = Math.max(0, (Number(killfeedRow.dataset.replayTime) || 0) - 0.15);
+    state.followPlayerMarker = Number(killfeedRow.dataset.attackerMarker) || null;
+    state.focusedKillTime = Number(killfeedRow.dataset.replayTime) || 0;
+    state.zoom = Math.max(2, state.zoom || 1);
+    state.drag = null;
+    replayStates.set(match.matchId, state);
+    const playButton = root.querySelector("[data-replay-play]");
+    if (playButton) {
+      playButton.textContent = "▶";
+      playButton.setAttribute("aria-label", "리플레이 재생");
+    }
+    updateReplay(root, match, state);
+    root.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+
   const damageEventRow = event.target.closest("[data-replay-time]");
   if (damageEventRow) {
     const card = damageEventRow.closest(".match-card");
@@ -1119,7 +1184,7 @@ document.addEventListener("pointerdown", (event) => {
 
 resultsBox.addEventListener("click", (event) => {
   const map = event.target.closest(".replay-map");
-  if (!map || event.target.closest(".replay-controls,.replay-zoom-controls")) return;
+  if (!map || event.target.closest(".replay-controls,.replay-zoom-controls,.replay-killfeed")) return;
   map.classList.add("is-wheel-zoom-active");
   map.setAttribute("aria-label", map.getAttribute("aria-label").replace(" 좌클릭하면 휠 확대 모드가 활성화됩니다.", " 휠 확대 모드 활성화됨."));
 });
@@ -1183,7 +1248,7 @@ resultsBox.addEventListener("wheel", (event) => {
 
 resultsBox.addEventListener("pointerdown", (event) => {
   const map = event.target.closest(".replay-map");
-  if (!map || event.target.closest(".replay-zoom-controls,.replay-controls,.replay-phase-badge,[data-player-marker]")) return;
+  if (!map || event.target.closest(".replay-zoom-controls,.replay-controls,.replay-phase-badge,.replay-killfeed,[data-player-marker]")) return;
   const root = map.closest(".match-replay");
   const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
   if (!match?.replay || !root) return;
@@ -1232,6 +1297,12 @@ resultsBox.addEventListener("keydown", (event) => {
   if (event.key !== "Enter" && event.key !== " ") return;
 
   const damageEventRow = event.target.closest("[data-replay-time]");
+  const killfeedRow = event.target.closest("[data-replay-kill-event]");
+  if (killfeedRow) {
+    event.preventDefault();
+    killfeedRow.click();
+    return;
+  }
   if (damageEventRow) {
     event.preventDefault();
     damageEventRow.click();

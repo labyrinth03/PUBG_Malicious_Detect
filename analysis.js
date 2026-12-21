@@ -111,6 +111,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   const replayEvents = [];
   const replayPhases = [];
   const replayZones = [];
+  let replayZonePhaseOptions = [];
   const replayPlayerForCharacter = (character) => {
     const byId = character?.accountId ? replayPlayersById.get(character.accountId) : null;
     return byId || replayPlayersByName.get(character?.name?.toLowerCase()) || null;
@@ -142,6 +143,16 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   const telemetryData = await fetchTelemetry(telemetryURL);
   if (!Array.isArray(telemetryData) || telemetryData.length === 0) throw new Error("Telemetry 데이터 누락");
   for (const event of telemetryData) {
+    if (replayMapSizeCm && event._T === "LogMatchStart") {
+      try {
+        const parsedOptions = JSON.parse(event.blueZoneCustomOptions || "[]");
+        if (Array.isArray(parsedOptions)) replayZonePhaseOptions = parsedOptions;
+      } catch {
+        replayZonePhaseOptions = [];
+      }
+      continue;
+    }
+
     if (replayMapSizeCm && event._T === "LogGameStatePeriodic") {
       const elapsedSeconds = elapsedSecondsAt(event);
       const gameState = event.gameState || {};
@@ -391,6 +402,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
           players: replayPlayers,
           events: replayEvents,
           zones: replayZones,
+          zonePhaseOptions: replayZonePhaseOptions,
           phases: {
             lobby: lobbyTime,
             plane: planeTime,

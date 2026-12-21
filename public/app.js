@@ -152,12 +152,19 @@ function renderMatchReplay(match) {
           <img src="/maps/community-review/${mapFile}.webp" alt="${escapeHtml(match.mapName)} 2D 지도" loading="lazy" draggable="false" />
         </div>
         <div class="replay-zones" aria-hidden="true">
+          <div class="replay-blue-overlay" data-replay-blue-overlay></div>
           <div class="replay-zone replay-zone-warning" data-replay-zone="warning"></div>
           <div class="replay-zone replay-zone-safety" data-replay-zone="safety"></div>
         </div>
         <div class="replay-markers">${markers}</div>
         <div class="replay-phase-badge" data-replay-phase-label>자기장 정보 없음</div>
         <div class="replay-selected-player" data-replay-selected-player>${escapeHtml(replay.players.find((player) => player.isSearchPlayer)?.name || match.playerName)}</div>
+        <div class="replay-controls">
+          <button class="replay-play" type="button" data-replay-play aria-label="리플레이 재생">▶</button>
+          <span class="replay-time" data-replay-current>0분 0초</span>
+          <input class="replay-seek" type="range" min="0" max="${duration}" step="0.2" value="0" data-replay-seek aria-label="리플레이 시간" />
+          <span class="replay-time">${formatElapsed(duration)}</span>
+        </div>
         ${replay.players.every((player) => player.positions.length === 0) ? '<div class="replay-no-positions">이 매치의 팀원 위치 기록을 찾을 수 없습니다.</div>' : ""}
         <div class="replay-zoom-controls" aria-label="지도 확대 축소">
           <button type="button" data-replay-zoom="in" aria-label="지도 확대">+</button>
@@ -169,12 +176,6 @@ function renderMatchReplay(match) {
             </select>
           </label>
         </div>
-      </div>
-      <div class="replay-controls">
-        <button class="replay-play" type="button" data-replay-play aria-label="리플레이 재생">▶</button>
-        <span class="replay-time" data-replay-current>0분 0초</span>
-        <input class="replay-seek" type="range" min="0" max="${duration}" step="0.2" value="0" data-replay-seek aria-label="리플레이 시간" />
-        <span class="replay-time">${formatElapsed(duration)}</span>
       </div>
       <div class="replay-phase-controls" aria-label="매치 구간">
         ${phaseButtons.map(([key, label, time]) => `<button type="button" data-replay-phase="${key}" data-phase-time="${time}">${label} <small>${formatElapsed(Math.floor(time))}</small></button>`).join("")}
@@ -195,6 +196,11 @@ function getEnemyTeamColor(teamId) {
   const numericTeamId = Number(teamId);
   const hue = 276 + (Number.isFinite(numericTeamId) ? Math.abs(numericTeamId * 37) % 70 : 0);
   return `hsl(${hue} 72% 62%)`;
+}
+
+function formatZoneDuration(seconds) {
+  const totalSeconds = Math.max(0, Math.round(Number(seconds) || 0));
+  return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, "0")}`;
 }
 
 function interpolateReplayPosition(positions, time) {
@@ -251,29 +257,24 @@ function updateReplay(root, match, state) {
   const mapXPercent = (x) => 50 + (x / replay.mapSizeCm * 100 - 50) * zoom + (state.panX || 0) / mapWidth * 100;
   const mapYPercent = (y) => 50 + (y / replay.mapSizeCm * 100 - 50) * zoom + (state.panY || 0) / mapHeight * 100;
   let zoneSample = null;
-  let nextZoneSample = null;
   for (const sample of replay.zones || []) {
-    if (sample.elapsedSeconds > time) {
-      nextZoneSample = sample;
-      break;
-    }
+    if (sample.elapsedSeconds > time) break;
     zoneSample = sample;
+  }
+  const currentSafety = zoneSample?.safety;
+  const blueOverlay = root.querySelector("[data-replay-blue-overlay]");
+  if (blueOverlay && currentSafety) {
+    const radius = Math.max(0, currentSafety.radius * 2 / replay.mapSizeCm * mapWidth * zoom / 2);
+    blueOverlay.hidden = false;
+    blueOverlay.style.setProperty("--zone-x", `${mapXPercent(currentSafety.x)}%`);
+    blueOverlay.style.setProperty("--zone-y", `${mapYPercent(currentSafety.y)}%`);
+    blueOverlay.style.setProperty("--zone-radius", `${radius}px`);
+  } else if (blueOverlay) {
+    blueOverlay.hidden = true;
   }
   for (const type of ["warning", "safety"]) {
     const circle = root.querySelector(`[data-replay-zone="${type}"]`);
-    const currentZone = zoneSample?.[type];
-    const nextZone = nextZoneSample?.[type];
-    const interval = nextZoneSample && zoneSample
-      ? nextZoneSample.elapsedSeconds - zoneSample.elapsedSeconds
-      : 0;
-    const ratio = interval > 0 ? Math.min(1, Math.max(0, (time - zoneSample.elapsedSeconds) / interval)) : 0;
-    const zone = currentZone && nextZone
-      ? {
-          x: currentZone.x + (nextZone.x - currentZone.x) * ratio,
-          y: currentZone.y + (nextZone.y - currentZone.y) * ratio,
-          radius: currentZone.radius + (nextZone.radius - currentZone.radius) * ratio,
-        }
-      : currentZone;
+    const zone = zoneSample?.[type];
     if (!circle || !zone) {
       if (circle) circle.hidden = true;
       continue;
@@ -293,9 +294,12 @@ function updateReplay(root, match, state) {
       if (!Number.isFinite(change.phase)) continue;
       currentPhase = change.phase;
     }
-    phaseLabel.textContent = zoneSample
-      ? (currentPhase === null ? "자기장 위치" : `페이즈 ${currentPhase} 자기장`)
-      : "자기장 정보 없음";
+    const phaseOptions = replay.zonePhaseOptions?.find((option) => Number(option.phaseNum) === Number(currentPhase));
+    phaseLabel.textContent = zoneSample && currentPhase !== null
+      ? (phaseOptions
+          ? `페이즈 ${currentPhase}, 대기 ${formatZoneDuration(phaseOptions.startDelay)} → 페이즈 ${currentPhase}, 축소 ${formatZoneDuration(phaseOptions.releaseDuration)}`
+          : `페이즈 ${currentPhase}`)
+      : zoneSample ? "자기장 위치" : "자기장 정보 없음";
   }
 
   const activeEvents = replay.events.filter((event) => time >= event.elapsedSeconds && time - event.elapsedSeconds <= 0.9);
@@ -588,6 +592,10 @@ function renderMatches(matches) {
       if (location && map.clientWidth && map.clientHeight) {
         state.panX = (50 - location.x / match.replay.mapSizeCm * 100) * state.zoom / 100 * map.clientWidth;
         state.panY = (50 - location.y / match.replay.mapSizeCm * 100) * state.zoom / 100 * map.clientHeight;
+        const maxPanX = map.clientWidth * (state.zoom - 1) / 2;
+        const maxPanY = map.clientHeight * (state.zoom - 1) / 2;
+        state.panX = Math.max(-maxPanX, Math.min(maxPanX, state.panX));
+        state.panY = Math.max(-maxPanY, Math.min(maxPanY, state.panY));
       }
       state.initialized = true;
     }
@@ -887,7 +895,7 @@ document.addEventListener("pointerdown", (event) => {
 
 resultsBox.addEventListener("click", (event) => {
   const map = event.target.closest(".replay-map");
-  if (!map) return;
+  if (!map || event.target.closest(".replay-controls,.replay-zoom-controls")) return;
   map.classList.add("is-wheel-zoom-active");
   map.setAttribute("aria-label", map.getAttribute("aria-label").replace(" 좌클릭하면 휠 확대 모드가 활성화됩니다.", " 휠 확대 모드 활성화됨."));
 });
@@ -926,7 +934,7 @@ resultsBox.addEventListener("input", (event) => {
 
 resultsBox.addEventListener("wheel", (event) => {
   const map = event.target.closest(".replay-map");
-  if (!map || !map.classList.contains("is-wheel-zoom-active") || event.target.closest(".replay-zoom-controls")) return;
+  if (!map || !map.classList.contains("is-wheel-zoom-active") || event.target.closest(".replay-zoom-controls,.replay-controls")) return;
   const root = map.closest(".match-replay");
   const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
   if (!match?.replay || !root) return;
@@ -951,7 +959,7 @@ resultsBox.addEventListener("wheel", (event) => {
 
 resultsBox.addEventListener("pointerdown", (event) => {
   const map = event.target.closest(".replay-map");
-  if (!map || event.target.closest(".replay-zoom-controls")) return;
+  if (!map || event.target.closest(".replay-zoom-controls,.replay-controls,.replay-selected-player,.replay-phase-badge")) return;
   const root = map.closest(".match-replay");
   const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
   if (!match?.replay || !root) return;

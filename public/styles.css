@@ -861,8 +861,17 @@ nav a:hover {
   border-radius:50%;
   pointer-events:none
 }
-.replay-zone-warning { border-color:#4b9dffb8; background:#247bff12 }
-.replay-zone-safety { border-color:#d8f3a8e0; background:#b7ed5d15 }
+.replay-zone-warning { border-color:#fff; background:transparent }
+.replay-zone-safety { border:0; background:transparent }
+.replay-blue-overlay {
+  position:absolute;
+  inset:0;
+  z-index:0;
+  background:rgba(27,91,166,.6);
+  mask-image:radial-gradient(circle at var(--zone-x) var(--zone-y),transparent calc(var(--zone-radius) - 1px),#000 var(--zone-radius));
+  -webkit-mask-image:radial-gradient(circle at var(--zone-x) var(--zone-y),transparent calc(var(--zone-radius) - 1px),#000 var(--zone-radius));
+  pointer-events:none
+}
 .replay-player-marker,.replay-player-legend i {
   display:grid;
   place-items:center;
@@ -940,7 +949,7 @@ nav a:hover {
 }
 .replay-phase-badge { top:10px; left:10px }
 .replay-selected-player {
-  bottom:10px;
+  bottom:54px;
   left:50%;
   max-width:calc(100% - 30px);
   transform:translateX(-50%);
@@ -962,6 +971,7 @@ nav a:hover {
   font-size:17px
 }
 .replay-zoom-controls button:last-child { font-size:11px }
+.replay-zoom-controls button[data-replay-zoom="reset"] { font-size:11px }
 .replay-speed-control {
   display:flex;
   align-items:center;
@@ -1031,6 +1041,19 @@ nav a:hover {
   gap:12px;
   width:min(100%,820px);
   margin:15px auto 0
+}
+.replay-map>.replay-controls {
+  position:absolute;
+  z-index:4;
+  right:10px;
+  bottom:9px;
+  left:10px;
+  width:auto;
+  margin:0;
+  padding:5px 8px;
+  border:1px solid #ffffff30;
+  border-radius:6px;
+  background:#111820e8
 }
 .replay-play {
   flex:0 0 38px;

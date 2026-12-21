@@ -908,6 +908,27 @@ nav a:hover {
   text-align:center;
   white-space:nowrap
 }
+.replay-player-marker>.replay-player-name {
+  position:absolute;
+  top:calc(100% + 2px);
+  left:50%;
+  display:block;
+  width:max-content;
+  max-width:110px;
+  overflow:hidden;
+  padding:1px 4px;
+  border:1px solid #ffffff35;
+  border-radius:3px;
+  background:#10151ddd;
+  color:#fff;
+  font-size:10px;
+  font-weight:600;
+  line-height:1.35;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  transform:translateX(-50%);
+  pointer-events:none
+}
 .player-slot-1 { --team-color:#f4c544; background:var(--team-color) }
 .player-slot-2 { --team-color:#f58635; background:var(--team-color) }
 .player-slot-3 { --team-color:#4c9eff; background:var(--team-color) }

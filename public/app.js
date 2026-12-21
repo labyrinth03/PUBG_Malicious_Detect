@@ -138,6 +138,7 @@ function renderMatchReplay(match) {
   const markers = replay.players.map((player) => `
     <span class="replay-player-marker ${player.isFriendly ? `player-slot-${player.slot}` : "replay-enemy-marker"}" data-player-marker="${player.markerId}" ${player.isFriendly ? "" : `style="--team-color:${getEnemyTeamColor(player.teamId)}"`} aria-label="${player.teamId ?? "알 수 없는"}팀 ${escapeHtml(player.name)}">
       <span>${player.teamId ?? "?"}</span>
+      <small class="replay-player-name">${escapeHtml(player.name)}</small>
     </span>
   `).join("");
 
@@ -203,6 +204,29 @@ function formatZoneDuration(seconds) {
   return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, "0")}`;
 }
 
+function interpolateZone(samples, time, key) {
+  if (!samples?.length) return null;
+  let before = null;
+  for (let index = 0; index < samples.length; index += 1) {
+    const sample = samples[index];
+    if (sample.elapsedSeconds > time) {
+      const from = before?.[key];
+      const to = sample[key];
+      if (!from || !to || !before) return from || null;
+      const span = sample.elapsedSeconds - before.elapsedSeconds;
+      if (span <= 0) return to;
+      const ratio = Math.max(0, Math.min(1, (time - before.elapsedSeconds) / span));
+      return {
+        x: from.x + (to.x - from.x) * ratio,
+        y: from.y + (to.y - from.y) * ratio,
+        radius: from.radius + (to.radius - from.radius) * ratio,
+      };
+    }
+    before = sample;
+  }
+  return before?.[key] || null;
+}
+
 function interpolateReplayPosition(positions, time) {
   if (!positions?.length) return null;
   let before = positions[0];
@@ -261,7 +285,7 @@ function updateReplay(root, match, state) {
     if (sample.elapsedSeconds > time) break;
     zoneSample = sample;
   }
-  const currentSafety = zoneSample?.safety;
+  const currentSafety = interpolateZone(replay.zones, time, "safety");
   const blueOverlay = root.querySelector("[data-replay-blue-overlay]");
   if (blueOverlay && currentSafety) {
     const radius = Math.max(0, currentSafety.radius * 2 / replay.mapSizeCm * mapWidth * zoom / 2);
@@ -274,7 +298,9 @@ function updateReplay(root, match, state) {
   }
   for (const type of ["warning", "safety"]) {
     const circle = root.querySelector(`[data-replay-zone="${type}"]`);
-    const zone = zoneSample?.[type];
+    // The warning ring represents the next phase and should snap to each new phase.
+    // The safety zone follows the interpolated position used by the blue overlay.
+    const zone = type === "warning" ? zoneSample?.warning : currentSafety;
     if (!circle || !zone) {
       if (circle) circle.hidden = true;
       continue;
@@ -294,10 +320,11 @@ function updateReplay(root, match, state) {
       if (!Number.isFinite(change.phase)) continue;
       currentPhase = change.phase;
     }
-    const phaseOptions = replay.zonePhaseOptions?.find((option) => Number(option.phaseNum) === Number(currentPhase));
-    phaseLabel.textContent = zoneSample && currentPhase !== null
+    // PUBG custom options use zero-based phaseNum; LogPhaseChange starts at phase 1.
+    const phaseOptions = replay.zonePhaseOptions?.find((option) => Number(option.phaseNum ?? option.phase) === Number(currentPhase) - 1);
+    phaseLabel.textContent = currentPhase !== null
       ? (phaseOptions
-          ? `페이즈 ${currentPhase}, 대기 ${formatZoneDuration(phaseOptions.startDelay)} → 페이즈 ${currentPhase}, 축소 ${formatZoneDuration(phaseOptions.releaseDuration)}`
+          ? `페이즈 ${currentPhase}, 대기 ${formatZoneDuration(phaseOptions.startDelay)} → 축소 ${formatZoneDuration(phaseOptions.releaseDuration)}`
           : `페이즈 ${currentPhase}`)
       : zoneSample ? "자기장 위치" : "자기장 정보 없음";
   }

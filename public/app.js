@@ -367,14 +367,16 @@ function updateReplay(root, match, state) {
         <div class="replay-killfeed-item ${event.type === "down" ? "is-down" : "is-kill"}">
           <span class="replay-killfeed-status">${event.type === "down" ? "기절" : "처치"}</span>
           <span class="replay-killfeed-name">${escapeHtml(event.attackerName)}</span>
-          <span class="replay-killfeed-icon ${replayWeaponIconKind(event.weapon, event.weaponCode)}" title="${escapeHtml(event.weapon)}" aria-label="${escapeHtml(event.weapon)}">
-            ${replayWeaponIcon(event.weapon, event.weaponCode)}
-            ${replayWeaponIconUrl(event.weapon, event.weaponCode) ? `<img src="${replayWeaponIconUrl(event.weapon, event.weaponCode)}" alt="" loading="lazy" />` : ""}
-          </span>
+          ${renderReplayWeaponIcon(event)}
           <span class="replay-killfeed-name">${escapeHtml(event.victimName)}</span>
         </div>
       `).join("");
-      killfeed.querySelectorAll(".replay-killfeed-icon img").forEach((image) => image.addEventListener("error", () => image.remove(), { once: true }));
+      killfeed.querySelectorAll(".replay-killfeed-icon img").forEach((image) => image.addEventListener("error", () => {
+        const icon = image.closest(".replay-killfeed-icon");
+        if (!icon) return;
+        image.remove();
+        icon.insertAdjacentHTML("beforeend", replayWeaponIcon(icon.dataset.weapon, icon.dataset.weaponCode));
+      }, { once: true }));
     }
   }
 
@@ -481,6 +483,13 @@ function replayWeaponIcon(weapon, weaponCode = "") {
     "weapon-unknown": "M3 6h14v5H3zM6 11h3v4H6zM14 4h2v2h-2z",
   };
   return `<svg viewBox="0 0 20 16" aria-hidden="true"><path d="${paths[kind]}"/></svg>`;
+}
+
+function renderReplayWeaponIcon(event) {
+  const weapon = String(event.weapon || "");
+  const weaponCode = String(event.weaponCode || "");
+  const iconUrl = replayWeaponIconUrl(weapon, weaponCode);
+  return `<span class="replay-killfeed-icon ${replayWeaponIconKind(weapon, weaponCode)}" data-weapon="${escapeHtml(weapon)}" data-weapon-code="${escapeHtml(weaponCode)}" title="${escapeHtml(weapon)}" aria-label="${escapeHtml(weapon)}">${iconUrl ? `<img src="${iconUrl}" alt="" loading="lazy" />` : replayWeaponIcon(weapon, weaponCode)}</span>`;
 }
 
 function replayWeaponIconUrl(weapon, weaponCode = "") {

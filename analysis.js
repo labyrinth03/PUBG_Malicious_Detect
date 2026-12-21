@@ -61,14 +61,21 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   const teamPlayerIds = roster.relationships.participants.data.map((p) => p.id);
   const teamPlayers = participants.filter((p) => teamPlayerIds.includes(p.id));
   if (teamPlayers.length !== teamPlayerIds.length) throw new Error("팀원 데이터 누락");
+  const teamIdByParticipantId = new Map();
+  for (const matchRoster of matchData.included.filter((item) => item.type === "roster")) {
+    const rosterTeamId = matchRoster.attributes?.stats?.teamId;
+    for (const participantRef of matchRoster.relationships?.participants?.data || []) {
+      teamIdByParticipantId.set(participantRef.id, rosterTeamId);
+    }
+  }
   const replayMapSizeCm = REPLAY_MAP_SIZE_CM[matchData.data.attributes.mapName] || null;
   const friendlyPlayerIds = new Set(teamPlayers.map((participant) => participant.attributes.stats.playerId));
   const orderedReplayParticipants = [...participants].sort((a, b) => {
     const aFriendly = friendlyPlayerIds.has(a.attributes?.stats?.playerId);
     const bFriendly = friendlyPlayerIds.has(b.attributes?.stats?.playerId);
     if (aFriendly !== bFriendly) return aFriendly ? -1 : 1;
-    const aTeam = Number(a.attributes?.stats?.teamId);
-    const bTeam = Number(b.attributes?.stats?.teamId);
+    const aTeam = Number(teamIdByParticipantId.get(a.id));
+    const bTeam = Number(teamIdByParticipantId.get(b.id));
     if (aTeam !== bTeam) return aTeam - bTeam;
     return String(a.attributes?.stats?.name || "").localeCompare(String(b.attributes?.stats?.name || ""));
   });
@@ -76,7 +83,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   const replayPlayers = replayMapSizeCm
     ? orderedReplayParticipants.map((participant, index) => {
         const isFriendly = friendlyPlayerIds.has(participant.attributes.stats.playerId);
-        const rawTeamId = participant.attributes.stats.teamId;
+        const rawTeamId = teamIdByParticipantId.get(participant.id);
         if (isFriendly) friendlySlot += 1;
         return {
           markerId: index + 1,

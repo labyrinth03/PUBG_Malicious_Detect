@@ -127,6 +127,8 @@ function renderMatchReplay(match) {
   const replay = match.replay;
   const duration = Math.max(0, Math.ceil(replay.durationSeconds || 0));
   const phases = replay.phases || {};
+  const currentReplayState = replayStates.get(match.matchId);
+  const replaySpeed = currentReplayState?.speed || 1;
   const phaseButtons = [
     ["lobby", "대기실", phases.lobby],
     ["plane", "비행기 탑승", phases.plane],
@@ -156,6 +158,11 @@ function renderMatchReplay(match) {
           <button type="button" data-replay-zoom="in" aria-label="지도 확대">+</button>
           <button type="button" data-replay-zoom="out" aria-label="지도 축소">−</button>
           <button type="button" data-replay-zoom="reset">초기화</button>
+          <label class="replay-speed-control">배속
+            <select data-replay-speed aria-label="리플레이 배속">
+              ${[0.25, 0.5, 1, 2, 4, 8].map((speed) => `<option value="${speed}" ${speed === replaySpeed ? "selected" : ""}>${speed}배</option>`).join("")}
+            </select>
+          </label>
         </div>
       </div>
       <div class="replay-player-legend">
@@ -225,6 +232,8 @@ function updateReplay(root, match, state) {
   root.style.setProperty("--replay-zoom", String(state.zoom || 1));
   root.style.setProperty("--replay-pan-x", `${state.panX || 0}px`);
   root.style.setProperty("--replay-pan-y", `${state.panY || 0}px`);
+  const speedSelect = root.querySelector("[data-replay-speed]");
+  if (speedSelect && speedSelect.value !== String(state.speed || 1)) speedSelect.value = String(state.speed || 1);
 
   const activeEvents = replay.events.filter((event) => time >= event.elapsedSeconds && time - event.elapsedSeconds <= 0.9);
   const pulseBySlot = new Map();
@@ -709,6 +718,10 @@ resultsBox.addEventListener("click", (event) => {
     if (zoomButton.dataset.replayZoom === "in") state.zoom = Math.min(5, (state.zoom || 1) + 0.5);
     else if (zoomButton.dataset.replayZoom === "out") state.zoom = Math.max(1, (state.zoom || 1) - 0.5);
     else { state.zoom = 1; state.panX = 0; state.panY = 0; }
+    const maxPanX = root.querySelector(".replay-map").clientWidth * (state.zoom - 1) / 2;
+    const maxPanY = root.querySelector(".replay-map").clientHeight * (state.zoom - 1) / 2;
+    state.panX = Math.max(-maxPanX, Math.min(maxPanX, state.panX || 0));
+    state.panY = Math.max(-maxPanY, Math.min(maxPanY, state.panY || 0));
     replayStates.set(match.matchId, state);
     updateReplay(root, match, state);
     return;
@@ -740,7 +753,7 @@ resultsBox.addEventListener("click", (event) => {
           state.frameId = null;
           return;
         }
-        if (state.lastFrame !== null) state.time += (now - state.lastFrame) / 1000;
+        if (state.lastFrame !== null) state.time += (now - state.lastFrame) / 1000 * (state.speed || 1);
         state.lastFrame = now;
         if (state.time >= duration) {
           state.time = duration;
@@ -775,6 +788,17 @@ resultsBox.addEventListener("click", (event) => {
 });
 
 resultsBox.addEventListener("input", (event) => {
+  const speedSelect = event.target.closest("[data-replay-speed]");
+  if (speedSelect) {
+    const root = speedSelect.closest(".match-replay");
+    const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
+    if (!match?.replay || !root) return;
+    const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null, zoom: 1, panX: 0, panY: 0 };
+    state.speed = Number(speedSelect.value) || 1;
+    replayStates.set(match.matchId, state);
+    return;
+  }
+
   const seek = event.target.closest("[data-replay-seek]");
   if (!seek) return;
   const root = seek.closest(".match-replay");
@@ -794,6 +818,31 @@ resultsBox.addEventListener("input", (event) => {
   }
   updateReplay(root, match, state);
 });
+
+resultsBox.addEventListener("wheel", (event) => {
+  const map = event.target.closest(".replay-map");
+  if (!map || event.target.closest(".replay-zoom-controls")) return;
+  const root = map.closest(".match-replay");
+  const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
+  if (!match?.replay || !root) return;
+  event.preventDefault();
+  const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null, zoom: 1, panX: 0, panY: 0, speed: 1 };
+  const oldZoom = state.zoom || 1;
+  const newZoom = Math.max(1, Math.min(5, oldZoom * (event.deltaY < 0 ? 1.2 : 1 / 1.2)));
+  const rect = map.getBoundingClientRect();
+  const pointerX = event.clientX - rect.left - rect.width / 2;
+  const pointerY = event.clientY - rect.top - rect.height / 2;
+  const ratio = newZoom / oldZoom;
+  state.panX = pointerX * (1 - ratio) + (state.panX || 0) * ratio;
+  state.panY = pointerY * (1 - ratio) + (state.panY || 0) * ratio;
+  state.zoom = newZoom;
+  const maxPanX = rect.width * (newZoom - 1) / 2;
+  const maxPanY = rect.height * (newZoom - 1) / 2;
+  state.panX = Math.max(-maxPanX, Math.min(maxPanX, state.panX));
+  state.panY = Math.max(-maxPanY, Math.min(maxPanY, state.panY));
+  replayStates.set(match.matchId, state);
+  updateReplay(root, match, state);
+}, { passive: false });
 
 resultsBox.addEventListener("pointerdown", (event) => {
   const map = event.target.closest(".replay-map");

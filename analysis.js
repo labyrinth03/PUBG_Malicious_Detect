@@ -62,12 +62,16 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   const teamPlayers = participants.filter((p) => teamPlayerIds.includes(p.id));
   if (teamPlayers.length !== teamPlayerIds.length) throw new Error("팀원 데이터 누락");
   const teamIdByParticipantId = new Map();
-  for (const matchRoster of matchData.included.filter((item) => item.type === "roster")) {
-    const rosterTeamId = matchRoster.attributes?.stats?.teamId;
+  const rosters = matchData.included.filter((item) => item.type === "roster");
+  rosters.forEach((matchRoster, rosterIndex) => {
+    const rawRosterTeamId = matchRoster.attributes?.stats?.teamId;
+    const rosterTeamId = rawRosterTeamId !== null && rawRosterTeamId !== undefined && Number.isFinite(Number(rawRosterTeamId))
+      ? Number(rawRosterTeamId)
+      : rosterIndex + 1;
     for (const participantRef of matchRoster.relationships?.participants?.data || []) {
       teamIdByParticipantId.set(participantRef.id, rosterTeamId);
     }
-  }
+  });
   const replayMapSizeCm = REPLAY_MAP_SIZE_CM[matchData.data.attributes.mapName] || null;
   const friendlyPlayerIds = new Set(teamPlayers.map((participant) => participant.attributes.stats.playerId));
   const orderedReplayParticipants = [...participants].sort((a, b) => {
@@ -137,6 +141,9 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
       const replayPlayer = replayPlayerForCharacter(event.character);
       const location = getValidLocation(event.character, replayMapSizeCm);
       const elapsedSeconds = elapsedSecondsAt(event);
+      if (replayPlayer && replayPlayer.teamId === null && Number.isFinite(Number(event.character?.teamId))) {
+        replayPlayer.teamId = Number(event.character.teamId);
+      }
       if (replayPlayer && location && elapsedSeconds !== null) {
         const previousPosition = replayPlayer.positions.at(-1);
         const sampleInterval = replayPlayer.isFriendly ? 0.8 : 2;

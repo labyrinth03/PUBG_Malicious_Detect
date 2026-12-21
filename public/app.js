@@ -435,7 +435,7 @@ function renderMatches(matches) {
       ]
         .sort((a, b) => a.elapsedSeconds - b.elapsedSeconds)
         .map((item) => `
-          <div class="team-damage-row">
+          <div class="team-damage-row" data-replay-time="${item.elapsedSeconds}" role="button" tabindex="0" aria-label="${formatElapsed(item.elapsedSeconds)} 피해 이벤트를 리플레이에서 보기">
             <span>${formatElapsed(item.elapsedSeconds)}</span>
             <span class="timeline-attacker">${escapeHtml(item.attackerName)}</span>
             <span>${escapeHtml(item.victimName)}</span>
@@ -486,7 +486,6 @@ function renderMatches(matches) {
             </div>
           </header>
           <div class="match-detail" ${isExpanded ? "" : "hidden"}>
-            ${renderMatchReplay(match)}
             <div class="match-body">
               <dl class="detail-list">
                 <div><dt>순위</dt><dd>${match.rank}</dd></div>
@@ -513,6 +512,7 @@ function renderMatches(matches) {
                 </div>
               </div>
             </div>
+            ${renderMatchReplay(match)}
             <section class="team-damage-detail">
               <h3 class="match-title">아군 피해 타임라인</h3>
               <p class="detail-note">받은 피해는 해당 팀원에게 처음 피해를 준 시각 이후의 기록만 포함합니다. 고의성이나 보복 여부를 판정하지 않습니다.</p>
@@ -689,6 +689,29 @@ paginationBox.addEventListener("click", (event) => {
 });
 
 resultsBox.addEventListener("click", (event) => {
+  const damageEventRow = event.target.closest("[data-replay-time]");
+  if (damageEventRow) {
+    const card = damageEventRow.closest(".match-card");
+    const root = card?.querySelector(".match-replay[data-replay-id]");
+    const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
+    if (!match?.replay || !root) return;
+    const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null, zoom: 1, panX: 0, panY: 0, speed: 1 };
+    state.playing = false;
+    if (state.frameId) cancelAnimationFrame(state.frameId);
+    state.frameId = null;
+    state.lastFrame = null;
+    state.time = Number(damageEventRow.dataset.replayTime) || 0;
+    replayStates.set(match.matchId, state);
+    const playButton = root.querySelector("[data-replay-play]");
+    if (playButton) {
+      playButton.textContent = "▶";
+      playButton.setAttribute("aria-label", "리플레이 재생");
+    }
+    updateReplay(root, match, state);
+    root.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+
   const phaseButton = event.target.closest("[data-replay-phase]");
   if (phaseButton) {
     const root = phaseButton.closest(".match-replay");
@@ -892,6 +915,13 @@ resultsBox.addEventListener("pointercancel", stopReplayMapPan);
 
 resultsBox.addEventListener("keydown", (event) => {
   if (event.key !== "Enter" && event.key !== " ") return;
+
+  const damageEventRow = event.target.closest("[data-replay-time]");
+  if (damageEventRow) {
+    event.preventDefault();
+    damageEventRow.click();
+    return;
+  }
 
   const toggle = event.target.closest(".match-toggle");
   if (!toggle) return;

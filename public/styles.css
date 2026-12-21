@@ -862,12 +862,25 @@ nav a:hover {
 }
 .replay-player-marker {
   position:absolute;
-  width:12px;
-  height:12px;
+  width:10px!important;
+  height:10px!important;
+  min-width:10px;
+  min-height:10px;
+  padding:0;
   border-width:1px;
-  font-size:7px;
+  font-size:6px;
+  line-height:1;
   transform:translate(-50%,-50%);
   transition:left .12s linear,top .12s linear,opacity .2s ease
+}
+.replay-player-marker>span {
+  display:block;
+  width:100%;
+  overflow:hidden;
+  font-size:5px;
+  line-height:8px;
+  text-align:center;
+  white-space:nowrap
 }
 .player-slot-1 { background:#f4c544 }
 .player-slot-2 { background:#f58635 }
@@ -1034,6 +1047,11 @@ nav a:hover {
 }
 .team-damage-row {
   display:contents
+}
+.team-damage-row>span,.team-damage-row>strong { cursor:pointer }
+.team-damage-row:hover>span,.team-damage-row:hover>strong,.team-damage-row:focus>span,.team-damage-row:focus>strong {
+  background:#292e36;
+  outline:none
 }
 .team-damage-header {
   background:#242931;
@@ -1339,7 +1357,7 @@ nav a:hover {
     padding:0 18px 18px
   }
   .match-replay { padding:18px }
-  .replay-player-marker { width:12px; height:12px; font-size:7px }
+  .replay-player-marker { width:10px!important; height:10px!important; font-size:6px }
   .replay-controls { gap:8px }
   .replay-time { font-size:10px }
   .replay-player-legend { gap:8px 12px }

@@ -138,7 +138,12 @@ function renderMatchReplay(match) {
   const markers = replay.players.map((player) => `
     <span class="replay-player-marker ${player.isFriendly ? `player-slot-${player.slot}` : "replay-enemy-marker"}" data-player-marker="${player.markerId}" ${player.isFriendly ? "" : `style="--team-color:${getEnemyTeamColor(player.teamId)}"`} aria-label="${player.teamId ?? "알 수 없는"}팀 ${escapeHtml(player.name)}">
       <span>${player.teamId ?? "?"}</span>
-      <i class="replay-vehicle-indicator" aria-label="이동수단 탑승 중"><svg viewBox="0 0 20 14" aria-hidden="true"><path d="M3 5.2 4.5 2h11l1.5 3.2 2 1.2v5.1h-2.1a2 2 0 0 1-3.8 0H7a2 2 0 0 1-3.8 0H1V6.4l2-1.2ZM5.3 4.5h9.4l-.8-1.3H6.1l-.8 1.3ZM4.9 10.4a.8.8 0 1 0 0 .1Zm9.8 0a.8.8 0 1 0 0 .1Z"/></svg></i>
+      <i class="replay-movement-indicator" aria-hidden="true">
+        <svg class="movement-plane" viewBox="0 0 20 16"><path d="m1 9 7-2 2-6 2-.5.3 6.1 6.7 1.2v1.5l-6.8.4-.9 5.1-1.5.2-.8-4.8-6.1.4z"/></svg>
+        <svg class="movement-car" viewBox="0 0 20 14"><path d="M3 5.2 4.5 2h11l1.5 3.2 2 1.2v5.1h-2.1a2 2 0 0 1-3.8 0H7a2 2 0 0 1-3.8 0H1V6.4l2-1.2ZM5.3 4.5h9.4l-.8-1.3H6.1l-.8 1.3Z"/><circle cx="5.1" cy="10" r="1"/><circle cx="14.9" cy="10" r="1"/></svg>
+        <svg class="movement-parachute" viewBox="0 0 20 16"><path d="M1 7a9 6 0 0 1 18 0h-2a2 2 0 0 0-4 0h-2a2 2 0 0 0-4 0H5a2 2 0 0 0-4 0Zm8 0h2l1.4 6.2 2.6 1.3-.5 1-4.5-1.1-4.5 1.1-.5-1 2.6-1.3L9 7Z"/></svg>
+        <img class="movement-specific" alt="" />
+      </i>
       <small class="replay-player-name">${escapeHtml(player.name)}</small>
     </span>
   `).join("");
@@ -241,7 +246,9 @@ function interpolateReplayPosition(positions, time) {
       return {
         x: before.x + (after.x - before.x) * ratio,
         y: before.y + (after.y - before.y) * ratio,
+        z: Number.isFinite(before.z) && Number.isFinite(after.z) ? before.z + (after.z - before.z) * ratio : (before.z ?? after.z),
         vehicleId: ratio < 0.5 ? before.vehicleId : after.vehicleId,
+        vehicleName: ratio < 0.5 ? before.vehicleName : after.vehicleName,
       };
     }
     before = after;
@@ -330,31 +337,42 @@ function updateReplay(root, match, state) {
       phaseStartedAt = change.elapsedSeconds;
     }
     // PUBG custom options use zero-based phaseNum; LogPhaseChange starts at phase 1.
+    const phaseIndex = Math.max(0, Number(currentPhase) - 1);
     const phaseOptions = replay.zonePhaseOptions?.find((option) => Number(option.phaseNum ?? option.phase) === Number(currentPhase) - 1)
-      || replay.zonePhaseOptions?.find((option) => Number(option.phaseNum ?? option.phase) === Number(currentPhase));
+      || replay.zonePhaseOptions?.find((option) => Number(option.phaseNum ?? option.phase) === Number(currentPhase))
+      || replay.zonePhaseOptions?.[phaseIndex];
     if (currentPhase !== null && phaseOptions) {
       const elapsedInPhase = Math.max(0, time - phaseStartedAt);
-      const startDelay = Math.max(0, Number(phaseOptions.startDelay) || 0);
+      // warningDuration is the visible wait after a new white zone appears.
+      const warningDuration = Math.max(0, Number(phaseOptions.warningDuration ?? phaseOptions.startDelay) || 0);
       const releaseDuration = Math.max(0, Number(phaseOptions.releaseDuration) || 0);
-      phaseLabel.textContent = elapsedInPhase < startDelay
-        ? `페이즈 ${currentPhase} | 대기 ${formatZoneDuration(startDelay - elapsedInPhase)}`
-        : `페이즈 ${currentPhase} | 축소 ${formatZoneDuration(Math.max(0, releaseDuration - (elapsedInPhase - startDelay)))}`;
+      phaseLabel.textContent = elapsedInPhase < warningDuration
+        ? `페이즈 ${currentPhase} | 대기 ${formatZoneDuration(warningDuration - elapsedInPhase)}`
+        : `페이즈 ${currentPhase} | 축소 ${formatZoneDuration(Math.max(0, releaseDuration - (elapsedInPhase - warningDuration)))}`;
     } else phaseLabel.textContent = currentPhase !== null
-      ? `페이즈 ${currentPhase}`
+      ? `페이즈 ${currentPhase} | 시간 정보 없음`
       : zoneSample ? "자기장 위치" : "자기장 정보 없음";
   }
 
   const killfeed = root.querySelector("[data-replay-killfeed]");
   if (killfeed) {
     const visibleKillEvents = (replay.killEvents || []).filter((event) => event.elapsedSeconds <= time).slice(-5).reverse();
-    killfeed.innerHTML = visibleKillEvents.map((event) => `
-      <div class="replay-killfeed-item ${event.type === "down" ? "is-down" : "is-kill"}">
-        <span class="replay-killfeed-status">${event.type === "down" ? "기절" : "처치"}</span>
-        <span class="replay-killfeed-name">${escapeHtml(event.attackerName)}</span>
-        <span class="replay-killfeed-icon ${replayWeaponIconKind(event.weapon)}" title="${escapeHtml(event.weapon)}" aria-label="${escapeHtml(event.weapon)}">${replayWeaponIcon(event.weapon)}</span>
-        <span class="replay-killfeed-name">${escapeHtml(event.victimName)}</span>
-      </div>
-    `).join("");
+    const signature = visibleKillEvents.map((event) => `${event.type}:${event.elapsedSeconds}:${event.weaponCode}:${event.attackerName}:${event.victimName}`).join("|");
+    if (killfeed.dataset.signature !== signature) {
+      killfeed.dataset.signature = signature;
+      killfeed.innerHTML = visibleKillEvents.map((event) => `
+        <div class="replay-killfeed-item ${event.type === "down" ? "is-down" : "is-kill"}">
+          <span class="replay-killfeed-status">${event.type === "down" ? "기절" : "처치"}</span>
+          <span class="replay-killfeed-name">${escapeHtml(event.attackerName)}</span>
+          <span class="replay-killfeed-icon ${replayWeaponIconKind(event.weapon)}" title="${escapeHtml(event.weapon)}" aria-label="${escapeHtml(event.weapon)}">
+            ${replayWeaponIcon(event.weapon)}
+            <img src="${replayWeaponIconUrl(event.weapon)}" alt="" loading="lazy" />
+          </span>
+          <span class="replay-killfeed-name">${escapeHtml(event.victimName)}</span>
+        </div>
+      `).join("");
+      killfeed.querySelectorAll(".replay-killfeed-icon img").forEach((image) => image.addEventListener("error", () => image.remove(), { once: true }));
+    }
   }
 
   const activeEvents = replay.events.filter((event) => time >= event.elapsedSeconds && time - event.elapsedSeconds <= 0.9);
@@ -390,7 +408,27 @@ function updateReplay(root, match, state) {
     marker.hidden = false;
     marker.style.left = `${mapXPercent(location.x)}%`;
     marker.style.top = `${mapYPercent(location.y)}%`;
-    marker.classList.toggle("is-in-vehicle", Boolean(location.vehicleId && !/none|invalid/i.test(location.vehicleId)));
+    const movementType = replayMovementType(player, time, replay, location);
+    marker.classList.toggle("is-aircraft", movementType === "aircraft");
+    marker.classList.toggle("is-in-vehicle", movementType === "vehicle");
+    marker.classList.toggle("is-parachuting", movementType === "parachute");
+    const movementImage = marker.querySelector(".movement-specific");
+    if (movementImage) {
+      const imageUrl = movementType === "vehicle" && location.vehicleName ? replayWeaponIconUrl(location.vehicleName) : "";
+      if (movementImage.dataset.src !== imageUrl) {
+        movementImage.dataset.src = imageUrl;
+        movementImage.hidden = !imageUrl;
+        marker.classList.remove("has-specific-vehicle-icon");
+        if (imageUrl) {
+          movementImage.src = imageUrl;
+          movementImage.onload = () => marker.classList.add("has-specific-vehicle-icon");
+          movementImage.onerror = () => { movementImage.hidden = true; marker.classList.remove("has-specific-vehicle-icon"); };
+        } else movementImage.removeAttribute("src");
+      }
+    }
+    marker.title = movementType === "vehicle" ? location.vehicleName || "이동수단 탑승 중"
+      : movementType === "aircraft" ? "비행기 탑승 중"
+        : movementType === "parachute" ? "낙하산 강하 중" : player.name;
     marker.classList.toggle("is-downed", isDowned);
     marker.classList.toggle("pulse-friendly", !isDowned && player.isFriendly && pulseBySlot.get(player.slot) === "friendly");
     marker.classList.toggle("pulse-enemy", !isDowned && player.isFriendly && pulseBySlot.get(player.slot) === "enemy");
@@ -400,7 +438,8 @@ function updateReplay(root, match, state) {
 
 function replayWeaponIconKind(weapon) {
   const value = String(weapon || "");
-  if (/grenade|molotov|c4|explosive|panzerfaust|bluezone|redzone|vehicle/i.test(value)) return "weapon-special";
+  if (/dacia|uaz|mirado|buggy|motorcycle|motorbike|scooter|quad|rony|zima|van|porter|tukshai|coupe|brdm|truck|boat|aquarail|snowmobile|glider|vehicle/i.test(value)) return "weapon-vehicle";
+  if (/grenade|molotov|c4|explosive|panzerfaust|bluezone|redzone/i.test(value)) return "weapon-special";
   if (/pan|machete|crowbar|sickle|melee/i.test(value)) return "weapon-melee";
   if (/unknown|알 수 없음/i.test(value)) return "weapon-unknown";
   return "weapon-firearm";
@@ -412,9 +451,36 @@ function replayWeaponIcon(weapon) {
     "weapon-firearm": "M2 8h8l2-2h3v2l3 1v2h-5l-2-1h-3l-2 3H8l1-3H2zM13 7V4h2v3",
     "weapon-special": "M4 3h12v8H4zM7 1h6v2H7zM8 11h4v2H8zM9 13h2v2H9z",
     "weapon-melee": "M2 12 13 2l4 1-10 10-2 2zM13 2l3-1 2 2-1 3-3-1z",
+    "weapon-vehicle": "M2 7h2l2-4h8l2 4h2v5h-2a2 2 0 0 1-4 0H8a2 2 0 0 1-4 0H2zM6 6h8l-1-2H7z",
     "weapon-unknown": "M3 6h14v5H3zM6 11h3v4H6zM14 4h2v2h-2z",
   };
   return `<svg viewBox="0 0 20 16" aria-hidden="true"><path d="${paths[kind]}"/></svg>`;
+}
+
+function replayWeaponIconUrl(weapon) {
+  const assetName = String(weapon || "Unknown").trim().replace(/\s+/g, "_");
+  return `https://raw.githubusercontent.com/pubg/api-assets/master/Assets/Icons/Killfeed/${encodeURIComponent(assetName)}.png`;
+}
+
+function replayMovementType(player, time, replay, location) {
+  const vehicleId = String(location.vehicleId || "");
+  if (/aircraft|airplane|plane|bp_aircraft|motorglider|glider/i.test(vehicleId)) return "aircraft";
+  if (vehicleId && !/^(none|invalid)$/i.test(vehicleId)) return "vehicle";
+  const landedAt = (player.phaseEvents || []).find((event) => event.type === "landed")?.elapsedSeconds;
+  if (!Number.isFinite(replay.phases?.planeExit) || time < replay.phases.planeExit || (Number.isFinite(landedAt) && time >= landedAt)) return "none";
+  if (!Number.isFinite(location.z)) return "none";
+  const positions = player.positions || [];
+  let before = positions[0];
+  let after = null;
+  for (const position of positions) {
+    if (position.elapsedSeconds <= time) before = position;
+    else { after = position; break; }
+  }
+  if (!before || !after || !Number.isFinite(before.z) || !Number.isFinite(after.z)) return "none";
+  const span = after.elapsedSeconds - before.elapsedSeconds;
+  if (span <= 0) return "none";
+  const verticalSpeed = (before.z - after.z) / span;
+  return before.z > after.z && verticalSpeed > 0 && verticalSpeed < 2800 && location.z > 2500 ? "parachute" : "none";
 }
 
 function getSelectedShard(targetForm) {

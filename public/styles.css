@@ -929,21 +929,30 @@ nav a:hover {
   transform:translateX(-50%);
   pointer-events:none
 }
-.replay-vehicle-indicator {
+.replay-movement-indicator {
   position:absolute;
   top:-8px;
   right:-8px;
   display:none;
-  width:15px;
-  height:13px;
+  width:18px;
+  height:16px;
   padding:2px;
   border:1px solid #ffffffb0;
   border-radius:4px;
   background:#17212b;
   color:#fff
 }
-.replay-vehicle-indicator svg { display:block; width:100%; height:100%; fill:currentColor }
-.replay-player-marker.is-in-vehicle .replay-vehicle-indicator { display:block }
+.replay-movement-indicator svg { display:none; width:100%; height:100%; fill:currentColor }
+.replay-movement-indicator .movement-specific { display:none; width:100%; height:100%; object-fit:contain; filter:brightness(0) invert(1) }
+.replay-movement-indicator .movement-specific[hidden] { display:none }
+.replay-player-marker.is-aircraft .replay-movement-indicator,
+.replay-player-marker.is-in-vehicle .replay-movement-indicator,
+.replay-player-marker.is-parachuting .replay-movement-indicator { display:block }
+.replay-player-marker.is-aircraft .movement-plane,
+.replay-player-marker.is-in-vehicle .movement-car,
+.replay-player-marker.is-parachuting .movement-parachute { display:block }
+.replay-player-marker.has-specific-vehicle-icon .movement-car { display:none }
+.replay-player-marker.is-in-vehicle .movement-specific:not([hidden]) { display:block }
 .player-slot-1 { --team-color:#f4c544; background:var(--team-color) }
 .player-slot-2 { --team-color:#f58635; background:var(--team-color) }
 .player-slot-3 { --team-color:#4c9eff; background:var(--team-color) }
@@ -1011,9 +1020,11 @@ nav a:hover {
 .replay-killfeed-status { color:#ffcd52; font-size:10px; font-weight:800 }
 .replay-killfeed-item.is-kill .replay-killfeed-status { color:#ff7777 }
 .replay-killfeed-name { overflow:hidden; max-width:100px; text-overflow:ellipsis; white-space:nowrap }
-.replay-killfeed-icon { display:grid; place-items:center; width:24px; height:17px; flex:none }
-.replay-killfeed-icon svg { width:22px; height:16px; fill:#fff }
+.replay-killfeed-icon { position:relative; display:grid; place-items:center; width:24px; height:17px; flex:none }
+.replay-killfeed-icon svg,.replay-killfeed-icon img { position:absolute; width:22px; height:16px; object-fit:contain; fill:#fff }
+.replay-killfeed-icon img { filter:brightness(0) invert(1) }
 .replay-killfeed-icon.weapon-special svg { width:15px; height:15px }
+.replay-killfeed-icon.weapon-vehicle svg { width:22px; height:15px }
 .replay-killfeed-icon.weapon-melee svg { fill:#e9edf2 }
 .replay-killfeed-icon.weapon-unknown svg { opacity:.65 }
 .replay-killfeed:empty { display:none

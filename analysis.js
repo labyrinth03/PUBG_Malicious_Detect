@@ -43,7 +43,8 @@ function getValidLocation(character, mapSizeCm) {
   const y = character?.location?.y;
   if (!Number.isFinite(x) || !Number.isFinite(y) || !mapSizeCm) return null;
   if (x < 0 || y < 0 || x > mapSizeCm || y > mapSizeCm) return null;
-  return { x, y };
+  const z = character.location.z;
+  return { x, y, ...(Number.isFinite(z) ? { z } : {}) };
 }
 
 export async function analyzeMatchData(matchData, matchId, playerId, playerName, fetchTelemetry) {
@@ -124,6 +125,12 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
       ? Math.max(0, (eventTimestamp - matchTimestamp) / 1000)
       : null;
   };
+  const telemetryElapsedSecondsAt = (event) => {
+    const elapsedTime = event?.elapsedTime ?? event?.gameState?.elapsedTime;
+    return elapsedTime !== null && elapsedTime !== undefined && elapsedTime !== "" && Number.isFinite(Number(elapsedTime))
+      ? Math.max(0, Number(elapsedTime))
+      : elapsedSecondsAt(event);
+  };
   const teammateNames = teamPlayers
     .map((p) => p.attributes.stats.name)
     .filter((name) => name.toLowerCase() !== playerName.toLowerCase());
@@ -146,7 +153,8 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   for (const event of telemetryData) {
     if (replayMapSizeCm && event._T === "LogMatchStart") {
       try {
-        const parsedOptions = JSON.parse(event.blueZoneCustomOptions || "[]");
+        const rawOptions = event.blueZoneCustomOptions;
+        const parsedOptions = Array.isArray(rawOptions) ? rawOptions : JSON.parse(rawOptions || "[]");
         if (Array.isArray(parsedOptions)) replayZonePhaseOptions = parsedOptions;
       } catch {
         replayZonePhaseOptions = [];
@@ -155,7 +163,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
     }
 
     if (replayMapSizeCm && event._T === "LogGameStatePeriodic") {
-      const elapsedSeconds = elapsedSecondsAt(event);
+      const elapsedSeconds = telemetryElapsedSecondsAt(event);
       const gameState = event.gameState || {};
       if (elapsedSeconds !== null) {
         const safetyCenter = getValidLocation({ location: gameState.safetyZonePosition }, replayMapSizeCm);
@@ -174,7 +182,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
     }
 
     if (replayMapSizeCm && event._T === "LogPhaseChange") {
-      const elapsedSeconds = elapsedSecondsAt(event);
+      const elapsedSeconds = telemetryElapsedSecondsAt(event);
       if (elapsedSeconds !== null && Number.isFinite(Number(event.phase))) {
         replayPhases.push({ phase: Number(event.phase), elapsedSeconds });
       }
@@ -184,7 +192,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
     if (replayMapSizeCm && event._T === "LogPlayerPosition") {
       const replayPlayer = replayPlayerForCharacter(event.character);
       const location = getValidLocation(event.character, replayMapSizeCm);
-      const elapsedSeconds = elapsedSecondsAt(event);
+      const elapsedSeconds = telemetryElapsedSecondsAt(event);
       if (replayPlayer && replayPlayer.teamId === null && Number.isFinite(Number(event.character?.teamId))) {
         replayPlayer.teamId = Number(event.character.teamId);
       }
@@ -192,7 +200,12 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
         const previousPosition = replayPlayer.positions.at(-1);
         const sampleInterval = replayPlayer.isFriendly ? 0.8 : 2;
         if (!previousPosition || elapsedSeconds - previousPosition.elapsedSeconds >= sampleInterval) {
-          replayPlayer.positions.push({ elapsedSeconds, ...location, vehicleId: event.vehicle?.vehicleType || event.vehicle?.vehicleId || null });
+          replayPlayer.positions.push({
+            elapsedSeconds,
+            ...location,
+            vehicleId: event.vehicle?.vehicleType || event.vehicle?.vehicleId || null,
+            vehicleName: DAMAGE_CAUSE_NAMES[event.vehicle?.vehicleType] || event.vehicle?.vehicleType || null,
+          });
         }
       }
       continue;
@@ -217,13 +230,21 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
     if (replayMapSizeCm && (event._T === "LogPlayerKill" || event._T === "LogPlayerKillV2")) {
       const replayPlayer = replayPlayerForCharacter(event.victim);
       const elapsedSeconds = elapsedSecondsAt(event);
-      if (elapsedSeconds !== null) replayKillEvents.push({
-        type: "kill",
-        elapsedSeconds,
-        attackerName: event.killer?.name || "자기장",
-        victimName: event.victim?.name || "알 수 없음",
-        weapon: DAMAGE_CAUSE_NAMES[event.damageCauserName] || event.damageCauserName || event.victimWeapon || "알 수 없음",
-      });
+      if (elapsedSeconds !== null) {
+        const weaponCode = event.finishDamageInfo?.damageCauserName
+          || event.killerDamageInfo?.damageCauserName
+          || event.dBNODamageInfo?.damageCauserName
+          || event.damageCauserName
+          || event.victimWeapon;
+        replayKillEvents.push({
+          type: "kill",
+          elapsedSeconds,
+          attackerName: event.finisher?.name || event.killer?.name || event.dBNOMaker?.name || "자기장",
+          victimName: event.victim?.name || "알 수 없음",
+          weaponCode: weaponCode || "Unknown",
+          weapon: DAMAGE_CAUSE_NAMES[weaponCode] || weaponCode || "알 수 없음",
+        });
+      }
       if (replayPlayer && elapsedSeconds !== null) {
         const location = getValidLocation(event.victim, replayMapSizeCm);
         replayPlayer.lifeEvents.push({
@@ -243,6 +264,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
         elapsedSeconds,
         attackerName: event.attacker?.name || "알 수 없음",
         victimName: event.victim?.name || "알 수 없음",
+        weaponCode: event.damageCauserName || "Unknown",
         weapon: DAMAGE_CAUSE_NAMES[event.damageCauserName] || event.damageCauserName || "알 수 없음",
       });
       if (replayPlayer && elapsedSeconds !== null) replayPlayer.lifeEvents.push({ type: "downed", elapsedSeconds });

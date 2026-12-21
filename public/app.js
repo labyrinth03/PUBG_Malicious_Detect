@@ -126,6 +126,13 @@ function renderMatchReplay(match) {
 
   const replay = match.replay;
   const duration = Math.max(0, Math.ceil(replay.durationSeconds || 0));
+  const phases = replay.phases || {};
+  const phaseButtons = [
+    ["lobby", "대기실", phases.lobby],
+    ["plane", "비행기 탑승", phases.plane],
+    ["planeExit", "비행기 이탈", phases.planeExit],
+    ["landing", "착지", phases.landing],
+  ].filter(([, , time]) => Number.isFinite(time));
   const markers = replay.players.map((player) => `
     <span class="replay-player-marker player-slot-${player.slot}" data-player-slot="${player.slot}" aria-label="${player.slot}번 ${escapeHtml(player.name)}">
       <span>${player.slot}</span>
@@ -135,14 +142,21 @@ function renderMatchReplay(match) {
   return `
     <section class="match-replay" data-replay-id="${escapeHtml(match.matchId)}">
       <div class="replay-heading">
-        <div><h3 class="match-title">2D 매치 리플레이</h3><p>팀원 위치와 공격 이벤트를 시간대별로 확인합니다.</p></div>
+        <div><h3 class="match-title">2D 매치 리플레이</h3><p>팀원 위치와 공격 이벤트를 시간대별로 확인합니다. 확대 후 지도를 끌어 이동할 수 있습니다.</p></div>
         <span class="replay-map-name">${escapeHtml(match.mapName)}</span>
       </div>
       <div class="replay-map" role="img" aria-label="${escapeHtml(match.mapName)} 팀원 위치 지도">
-        <img src="/maps/community-review/${mapFile}.webp" alt="${escapeHtml(match.mapName)} 2D 지도" loading="lazy" />
-        <div class="replay-markers">${markers}</div>
+        <div class="replay-map-content">
+          <img src="/maps/community-review/${mapFile}.webp" alt="${escapeHtml(match.mapName)} 2D 지도" loading="lazy" />
+          <div class="replay-markers">${markers}</div>
+        </div>
         ${replay.players.every((player) => player.positions.length === 0) ? '<div class="replay-no-positions">이 매치의 팀원 위치 기록을 찾을 수 없습니다.</div>' : ""}
         <div class="replay-event-caption" data-replay-event-caption aria-live="polite">타임라인을 움직여 위치를 확인하세요.</div>
+        <div class="replay-zoom-controls" aria-label="지도 확대 축소">
+          <button type="button" data-replay-zoom="in" aria-label="지도 확대">+</button>
+          <button type="button" data-replay-zoom="out" aria-label="지도 축소">−</button>
+          <button type="button" data-replay-zoom="reset">초기화</button>
+        </div>
       </div>
       <div class="replay-player-legend">
         ${replay.players.map((player) => `<span><i class="player-slot-${player.slot}">${player.slot}</i>${escapeHtml(player.name)}</span>`).join("")}
@@ -155,6 +169,9 @@ function renderMatchReplay(match) {
         <span class="replay-time" data-replay-current>0분 0초</span>
         <input class="replay-seek" type="range" min="0" max="${duration}" step="0.2" value="0" data-replay-seek aria-label="리플레이 시간" />
         <span class="replay-time">${formatElapsed(duration)}</span>
+      </div>
+      <div class="replay-phase-controls" aria-label="매치 구간">
+        ${phaseButtons.map(([key, label, time]) => `<button type="button" data-replay-phase="${key}" data-phase-time="${time}">${label} <small>${formatElapsed(Math.floor(time))}</small></button>`).join("")}
       </div>
     </section>
   `;
@@ -198,6 +215,9 @@ function updateReplay(root, match, state) {
   if (!seek || !current || !caption) return;
   seek.value = String(time);
   current.textContent = formatElapsed(Math.floor(time));
+  root.style.setProperty("--replay-zoom", String(state.zoom || 1));
+  root.style.setProperty("--replay-pan-x", `${state.panX || 0}px`);
+  root.style.setProperty("--replay-pan-y", `${state.panY || 0}px`);
 
   const activeEvents = replay.events.filter((event) => time >= event.elapsedSeconds && time - event.elapsedSeconds <= 0.9);
   const pulseBySlot = new Map();
@@ -246,6 +266,17 @@ function updateReplay(root, match, state) {
     caption.textContent = `${formatElapsed(Math.floor(latestEvent.elapsedSeconds))} · 적군 피해 적중`;
   } else {
     caption.textContent = `${formatElapsed(Math.floor(latestEvent.elapsedSeconds))} · 자기 피해 기록`;
+  }
+  if (!latestEvent) {
+    const phases = replay.phases || {};
+    const phase = Number.isFinite(phases.landing) && time >= phases.landing
+      ? "착지 후"
+      : Number.isFinite(phases.planeExit) && time >= phases.planeExit
+        ? "낙하 중"
+        : Number.isFinite(phases.plane) && time >= phases.plane
+          ? "비행 중"
+          : "대기실";
+    caption.textContent = `${formatElapsed(Math.floor(time))} · ${phase}`;
   }
 }
 
@@ -642,12 +673,46 @@ paginationBox.addEventListener("click", (event) => {
 });
 
 resultsBox.addEventListener("click", (event) => {
+  const phaseButton = event.target.closest("[data-replay-phase]");
+  if (phaseButton) {
+    const root = phaseButton.closest(".match-replay");
+    const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
+    if (!match?.replay || !root) return;
+    const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null, zoom: 1, panX: 0, panY: 0 };
+    state.playing = false;
+    if (state.frameId) cancelAnimationFrame(state.frameId);
+    state.frameId = null;
+    state.time = Number(phaseButton.dataset.phaseTime) || 0;
+    replayStates.set(match.matchId, state);
+    const playButton = root.querySelector("[data-replay-play]");
+    if (playButton) {
+      playButton.textContent = "▶";
+      playButton.setAttribute("aria-label", "리플레이 재생");
+    }
+    updateReplay(root, match, state);
+    return;
+  }
+
+  const zoomButton = event.target.closest("[data-replay-zoom]");
+  if (zoomButton) {
+    const root = zoomButton.closest(".match-replay");
+    const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
+    if (!match?.replay || !root) return;
+    const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null, zoom: 1, panX: 0, panY: 0 };
+    if (zoomButton.dataset.replayZoom === "in") state.zoom = Math.min(5, (state.zoom || 1) + 0.5);
+    else if (zoomButton.dataset.replayZoom === "out") state.zoom = Math.max(1, (state.zoom || 1) - 0.5);
+    else { state.zoom = 1; state.panX = 0; state.panY = 0; }
+    replayStates.set(match.matchId, state);
+    updateReplay(root, match, state);
+    return;
+  }
+
   const playButton = event.target.closest("[data-replay-play]");
   if (playButton) {
     const root = playButton.closest(".match-replay");
     const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
     if (!match?.replay || !root) return;
-    const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null };
+    const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null, zoom: 1, panX: 0, panY: 0 };
     const duration = match.replay.durationSeconds || 0;
     if (state.playing) {
       state.playing = false;
@@ -708,7 +773,7 @@ resultsBox.addEventListener("input", (event) => {
   const root = seek.closest(".match-replay");
   const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
   if (!match?.replay || !root) return;
-  const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null };
+  const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null, zoom: 1, panX: 0, panY: 0 };
   state.playing = false;
   if (state.frameId) cancelAnimationFrame(state.frameId);
   state.frameId = null;
@@ -722,6 +787,47 @@ resultsBox.addEventListener("input", (event) => {
   }
   updateReplay(root, match, state);
 });
+
+resultsBox.addEventListener("pointerdown", (event) => {
+  const map = event.target.closest(".replay-map");
+  if (!map || event.target.closest(".replay-zoom-controls")) return;
+  const root = map.closest(".match-replay");
+  const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
+  if (!match?.replay || !root) return;
+  const state = replayStates.get(match.matchId);
+  if (!state || (state.zoom || 1) <= 1) return;
+  state.drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, panX: state.panX || 0, panY: state.panY || 0 };
+  map.setPointerCapture(event.pointerId);
+  map.classList.add("is-panning");
+});
+
+resultsBox.addEventListener("pointermove", (event) => {
+  const map = event.target.closest(".replay-map");
+  if (!map) return;
+  const root = map.closest(".match-replay");
+  const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
+  const state = match && replayStates.get(match.matchId);
+  if (!state?.drag || state.drag.pointerId !== event.pointerId) return;
+  const limitX = map.clientWidth * ((state.zoom || 1) - 1) / 2;
+  const limitY = map.clientHeight * ((state.zoom || 1) - 1) / 2;
+  state.panX = Math.max(-limitX, Math.min(limitX, state.drag.panX + event.clientX - state.drag.x));
+  state.panY = Math.max(-limitY, Math.min(limitY, state.drag.panY + event.clientY - state.drag.y));
+  updateReplay(root, match, state);
+});
+
+function stopReplayMapPan(event) {
+  const map = event.target.closest(".replay-map");
+  if (!map) return;
+  const root = map.closest(".match-replay");
+  const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
+  const state = match && replayStates.get(match.matchId);
+  if (!state?.drag || state.drag.pointerId !== event.pointerId) return;
+  state.drag = null;
+  map.classList.remove("is-panning");
+}
+
+resultsBox.addEventListener("pointerup", stopReplayMapPan);
+resultsBox.addEventListener("pointercancel", stopReplayMapPan);
 
 resultsBox.addEventListener("keydown", (event) => {
   if (event.key !== "Enter" && event.key !== " ") return;

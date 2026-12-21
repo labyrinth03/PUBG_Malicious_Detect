@@ -75,11 +75,13 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
         name: participant.attributes.stats.name,
         positions: [],
         lifeEvents: [],
+        phaseEvents: [],
       }))
     : [];
   const replayPlayersById = new Map(replayPlayers.map((player) => [player.playerId, player]));
   const replayPlayersByName = new Map(replayPlayers.map((player) => [player.name.toLowerCase(), player]));
   const replayEvents = [];
+  const replayPhases = [];
   const replayPlayerForCharacter = (character) => {
     const byId = character?.accountId ? replayPlayersById.get(character.accountId) : null;
     return byId || replayPlayersByName.get(character?.name?.toLowerCase()) || null;
@@ -116,8 +118,23 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
       const location = getValidLocation(event.character, replayMapSizeCm);
       const elapsedSeconds = elapsedSecondsAt(event);
       if (replayPlayer && location && elapsedSeconds !== null) {
-        replayPlayer.positions.push({ elapsedSeconds, ...location });
+        replayPlayer.positions.push({ elapsedSeconds, ...location, vehicleId: event.vehicle?.vehicleType || event.vehicle?.vehicleId || null });
       }
+      continue;
+    }
+
+    if (replayMapSizeCm && event._T === "LogPlayerCreate") {
+      const elapsedSeconds = elapsedSecondsAt(event);
+      if (elapsedSeconds !== null && getValidLocation(event.character, replayMapSizeCm)) {
+        replayPhases.push({ type: "lobby", elapsedSeconds });
+      }
+      continue;
+    }
+
+    if (replayMapSizeCm && event._T === "LogParachuteLanding") {
+      const replayPlayer = replayPlayerForCharacter(event.character);
+      const elapsedSeconds = elapsedSecondsAt(event);
+      if (replayPlayer && elapsedSeconds !== null) replayPlayer.phaseEvents.push({ type: "landed", elapsedSeconds });
       continue;
     }
 
@@ -249,9 +266,27 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   for (const replayPlayer of replayPlayers) {
     replayPlayer.positions.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
     replayPlayer.lifeEvents.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
+    replayPlayer.phaseEvents.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
     delete replayPlayer.playerId;
   }
   replayEvents.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
+  replayPhases.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
+  const firstPositionTime = Math.min(...replayPlayers.flatMap((player) => player.positions.map((position) => position.elapsedSeconds)), Infinity);
+  const aircraftTypes = ["BP_Aircraft_C", "BP_Aircraft", "Aircraft", "Plane"];
+  const aircraftPositions = replayPlayers.flatMap((player) => player.positions
+    .filter((position) => aircraftTypes.some((aircraftType) => String(position.vehicleId || "").includes(aircraftType)))
+    .map((position) => position.elapsedSeconds));
+  const planeExitCandidates = replayPlayers.flatMap((player) => {
+    const lastAircraftIndex = player.positions.reduce((lastIndex, position, index) =>
+      aircraftTypes.some((aircraftType) => String(position.vehicleId || "").includes(aircraftType)) ? index : lastIndex, -1);
+    return lastAircraftIndex >= 0 && player.positions[lastAircraftIndex + 1]
+      ? [player.positions[lastAircraftIndex + 1].elapsedSeconds]
+      : [];
+  });
+  const planeExitTime = planeExitCandidates.length ? Math.min(...planeExitCandidates) : null;
+  const planeTime = aircraftPositions.length ? Math.min(...aircraftPositions) : null;
+  const lobbyTime = replayPhases.find((phase) => phase.type === "lobby")?.elapsedSeconds ?? (Number.isFinite(firstPositionTime) ? firstPositionTime : 0);
+  const latestLandingTime = Math.max(...replayPlayers.flatMap((player) => player.phaseEvents.map((phase) => phase.elapsedSeconds)), 0);
 
   if (teamKillDamage < 0.05) return null;
 
@@ -275,6 +310,12 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
           ),
           players: replayPlayers,
           events: replayEvents,
+          phases: {
+            lobby: lobbyTime,
+            plane: planeTime,
+            planeExit: planeExitTime,
+            landing: latestLandingTime || null,
+          },
         }
       : null,
     matchType: modeText(matchData.data.attributes.matchType),

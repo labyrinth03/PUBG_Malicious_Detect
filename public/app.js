@@ -901,6 +901,13 @@ async function runTeamkillSearch(playerName, shard, options) {
     currentTotalMatches = data.totalMatches;
     currentPage = 1;
     expandedMatchIds.clear();
+    if (options.updateUrl !== false) {
+      const nextUrl = new URL(window.location.href);
+      nextUrl.search = new URLSearchParams({ view: "teamkills", player: data.playerName, shard: data.shard }).toString();
+      if (`${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}` !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+        window.history.pushState({ view: "teamkills" }, "", nextUrl);
+      }
+    }
     document.body.classList.add("results-page");
     homeView.hidden = true;
     sniperView.hidden = true;
@@ -941,6 +948,33 @@ resultSearchForm.addEventListener("submit", async (event) => {
     fromHome: false,
   });
 });
+
+function restoreTeamkillViewFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("view") === "teamkills" && params.get("player")) {
+    const playerName = params.get("player").trim();
+    const shard = params.get("shard") || "steam";
+    input.value = playerName;
+    resultPlayerInput.value = playerName;
+    setSelectedShard(form, shard);
+    setSelectedShard(resultSearchForm, shard);
+    runTeamkillSearch(playerName, shard, {
+      submitButton,
+      setStatus,
+      clearStatus,
+      fromHome: true,
+      updateUrl: false,
+    });
+    return;
+  }
+  document.body.classList.remove("results-page");
+  resultsView.hidden = true;
+  homeView.hidden = false;
+  sniperView.hidden = true;
+}
+
+window.addEventListener("popstate", restoreTeamkillViewFromUrl);
+restoreTeamkillViewFromUrl();
 
 async function runSniperSearch(playerName, suspectName, shard, options) {
   if (!playerName || !suspectName) return;

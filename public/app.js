@@ -41,6 +41,8 @@ const replayMapFiles = {
   Heaven_Main: "Haven",
 };
 let currentMatches = [];
+let currentSniperPlayerName = "";
+let currentSniperShard = "steam";
 let currentPage = 1;
 let currentFailedMatches = 0;
 let currentTotalMatches = 0;
@@ -634,20 +636,26 @@ function renderSniperResults(data) {
   const matches = data.matches
     .map((match) => `
       <article class="sniper-match">
-        <div class="sniper-match-head">
-          <div>
-            <strong>${escapeHtml(match.playedAt)} · ${escapeHtml(match.mapName)}</strong>
-            <span>${escapeHtml(match.teamRelation)} · ${escapeHtml(match.matchType)} · ${escapeHtml(match.gameMode)}</span>
+        <button class="sniper-match-toggle" type="button" data-sniper-match-id="${escapeHtml(match.matchId)}" aria-expanded="false">
+          <div class="sniper-match-head">
+            <div>
+              <strong>${escapeHtml(match.playedAt)} · ${escapeHtml(match.mapName)}</strong>
+              <span>${escapeHtml(match.teamRelation)} · ${escapeHtml(match.matchType)} · ${escapeHtml(match.gameMode)}</span>
+              <small>눌러서 2D 리플레이 보기</small>
+            </div>
+            <code>${escapeHtml(match.matchId)}</code>
+            <span class="sniper-match-open-icon" aria-hidden="true">＋</span>
           </div>
-          <code>${escapeHtml(match.matchId)}</code>
-        </div>
-        ${renderMatchReplay(match)}
+        </button>
+        <div class="sniper-match-detail" data-sniper-match-detail="${escapeHtml(match.matchId)}" hidden></div>
       </article>
     `)
     .join("");
 
+  for (const match of currentMatches) stopReplayAnimation(match.matchId);
   currentMatches = data.matches;
-  for (const match of currentMatches) replayStates.delete(match.matchId);
+  currentSniperPlayerName = data.playerName;
+  currentSniperShard = data.shard;
   sniperResultsBox.innerHTML = `
     <p class="detail-note">두 플레이어가 함께 참가한 공통 매치 ${data.commonMatchCount}개입니다. 같은 팀으로 참가한 매치도 포함합니다.${data.failedMatches > 0 ? ` ${data.failedMatches}개 매치는 분석하지 못했습니다.` : ""}</p>
     <div class="sniper-summary">
@@ -668,8 +676,90 @@ function renderSniperResults(data) {
       ${matches || `<div class="empty">${data.failedMatches > 0 ? "일부 매치 분석에 실패했습니다. 함께 참가한 매치 정보를 확인할 수 없습니다." : "두 플레이어가 함께 참가한 공통 매치가 없습니다."}</div>`}
     </div>
   `;
-  initializeReplayMaps(sniperResultsBox, currentMatches);
 }
+
+function stopReplayAnimation(matchId) {
+  const state = replayStates.get(matchId);
+  if (state?.frameId) cancelAnimationFrame(state.frameId);
+  if (state) {
+    state.frameId = null;
+    state.playing = false;
+  }
+  replayStates.delete(matchId);
+}
+
+async function openSniperReplay(card, match) {
+  const detail = card.querySelector(".sniper-match-detail");
+  if (!detail || detail.dataset.loaded === "true" || detail.dataset.loading === "true") return;
+
+  const requestToken = `${Date.now()}-${Math.random()}`;
+  detail.dataset.requestToken = requestToken;
+  detail.dataset.loading = "true";
+  detail.innerHTML = '<p class="sniper-replay-loading">2D 리플레이 데이터를 불러오는 중입니다.</p>';
+  const params = new URLSearchParams({ playerName: currentSniperPlayerName, shard: currentSniperShard });
+
+  try {
+    const response = await fetch(`/api/replays/${encodeURIComponent(match.matchId)}?${params.toString()}`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "2D 리플레이를 불러오지 못했습니다.");
+    if (!detail.isConnected || detail.hidden || detail.dataset.requestToken !== requestToken) return;
+    Object.assign(match, { mapName: data.mapName, mapCode: data.mapCode, replay: data.replay });
+    detail.innerHTML = renderMatchReplay(match);
+    detail.dataset.loaded = "true";
+    initializeReplayMaps(detail, [match]);
+  } catch (error) {
+    if (detail.isConnected && !detail.hidden && detail.dataset.requestToken === requestToken) {
+      detail.innerHTML = `<p class="sniper-replay-loading is-error">${escapeHtml(error.message)}</p>`;
+    }
+  } finally {
+    if (detail.dataset.requestToken === requestToken) {
+      delete detail.dataset.requestToken;
+      delete detail.dataset.loading;
+    }
+  }
+}
+
+sniperResultsBox.addEventListener("click", async (event) => {
+  const toggle = event.target.closest(".sniper-match-toggle");
+  if (!toggle) return;
+
+  const card = toggle.closest(".sniper-match");
+  const matchId = toggle.dataset.sniperMatchId;
+  const isOpen = toggle.getAttribute("aria-expanded") === "true";
+  for (const otherCard of sniperResultsBox.querySelectorAll(".sniper-match")) {
+    if (otherCard === card) continue;
+    const otherToggle = otherCard.querySelector(".sniper-match-toggle");
+    const otherDetail = otherCard.querySelector(".sniper-match-detail");
+    const otherMatchId = otherToggle?.dataset.sniperMatchId;
+    otherToggle?.setAttribute("aria-expanded", "false");
+    otherCard.querySelector(".sniper-match-open-icon").textContent = "＋";
+    otherDetail.hidden = true;
+    otherDetail.innerHTML = "";
+    delete otherDetail.dataset.loaded;
+    delete otherDetail.dataset.loading;
+    delete otherDetail.dataset.requestToken;
+    stopReplayAnimation(otherMatchId);
+  }
+
+  const detail = card.querySelector(".sniper-match-detail");
+  if (isOpen) {
+    toggle.setAttribute("aria-expanded", "false");
+    card.querySelector(".sniper-match-open-icon").textContent = "＋";
+    detail.hidden = true;
+    detail.innerHTML = "";
+    delete detail.dataset.loaded;
+    delete detail.dataset.loading;
+    delete detail.dataset.requestToken;
+    stopReplayAnimation(matchId);
+    return;
+  }
+
+  toggle.setAttribute("aria-expanded", "true");
+  card.querySelector(".sniper-match-open-icon").textContent = "−";
+  detail.hidden = false;
+  const match = currentMatches.find((item) => item.matchId === matchId);
+  if (match) await openSniperReplay(card, match);
+});
 
 function renderPagination(totalPages) {
   if (totalPages <= 1) {
@@ -883,6 +973,7 @@ function initializeReplayMaps(container, matches) {
 async function runTeamkillSearch(playerName, shard, options) {
   if (!playerName) return;
 
+  for (const match of currentMatches) stopReplayAnimation(match.matchId);
   options.submitButton.disabled = true;
   if (options.fromHome) {
     introBox.hidden = true;
@@ -996,7 +1087,7 @@ async function runSniperSearch(playerName, suspectName, shard, options) {
   if (options.hideSniperView) {
     sniperView.hidden = true;
   }
-  options.setStatus("공통 매치와 2D 리플레이 데이터를 조회 중입니다.");
+  options.setStatus("두 플레이어의 공통 매치를 확인 중입니다.");
 
   try {
     const params = new URLSearchParams({ playerName, suspectName, shard });
@@ -1057,7 +1148,7 @@ paginationBox.addEventListener("click", (event) => {
   resultsView.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
-resultsBox.addEventListener("click", (event) => {
+document.addEventListener("click", (event) => {
   const playerMarker = event.target.closest("[data-player-marker]");
   if (playerMarker) {
     const root = playerMarker.closest(".match-replay");
@@ -1230,14 +1321,14 @@ document.addEventListener("pointerdown", (event) => {
   focusedReplayMap.setAttribute("aria-label", focusedReplayMap.getAttribute("aria-label").replace(" 휠 확대 모드 활성화됨.", " 좌클릭하면 휠 확대 모드가 활성화됩니다."));
 }, true);
 
-resultsBox.addEventListener("click", (event) => {
+document.addEventListener("click", (event) => {
   const map = event.target.closest(".replay-map");
   if (!map || event.target.closest(".replay-controls,.replay-zoom-controls,.replay-killfeed")) return;
   map.classList.add("is-wheel-zoom-active");
   map.setAttribute("aria-label", map.getAttribute("aria-label").replace(" 좌클릭하면 휠 확대 모드가 활성화됩니다.", " 휠 확대 모드 활성화됨."));
 });
 
-resultsBox.addEventListener("input", (event) => {
+document.addEventListener("input", (event) => {
   const speedSelect = event.target.closest("[data-replay-speed]");
   if (speedSelect) {
     const root = speedSelect.closest(".match-replay");
@@ -1269,7 +1360,7 @@ resultsBox.addEventListener("input", (event) => {
   updateReplay(root, match, state);
 });
 
-resultsBox.addEventListener("wheel", (event) => {
+document.addEventListener("wheel", (event) => {
   const map = event.target.closest(".replay-map");
   if (!map || !map.classList.contains("is-wheel-zoom-active") || event.target.closest(".replay-zoom-controls,.replay-controls")) return;
   const root = map.closest(".match-replay");
@@ -1294,7 +1385,7 @@ resultsBox.addEventListener("wheel", (event) => {
   updateReplay(root, match, state);
 }, { passive: false });
 
-resultsBox.addEventListener("pointerdown", (event) => {
+document.addEventListener("pointerdown", (event) => {
   const map = event.target.closest(".replay-map");
   if (!map || event.target.closest(".replay-zoom-controls,.replay-controls,.replay-phase-badge,.replay-killfeed,[data-player-marker]")) return;
   const root = map.closest(".match-replay");
@@ -1308,11 +1399,11 @@ resultsBox.addEventListener("pointerdown", (event) => {
   map.classList.add("is-panning");
 });
 
-resultsBox.addEventListener("dragstart", (event) => {
+document.addEventListener("dragstart", (event) => {
   if (event.target.closest(".replay-map")) event.preventDefault();
 }, true);
 
-resultsBox.addEventListener("pointermove", (event) => {
+document.addEventListener("pointermove", (event) => {
   const map = event.target.closest(".replay-map");
   if (!map) return;
   const root = map.closest(".match-replay");
@@ -1338,10 +1429,10 @@ function stopReplayMapPan(event) {
   map.classList.remove("is-panning");
 }
 
-resultsBox.addEventListener("pointerup", stopReplayMapPan);
-resultsBox.addEventListener("pointercancel", stopReplayMapPan);
+document.addEventListener("pointerup", stopReplayMapPan);
+document.addEventListener("pointercancel", stopReplayMapPan);
 
-resultsBox.addEventListener("keydown", (event) => {
+document.addEventListener("keydown", (event) => {
   if (event.key !== "Enter" && event.key !== " ") return;
 
   const damageEventRow = event.target.closest("[data-replay-time]");

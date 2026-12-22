@@ -266,12 +266,9 @@ export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch
         getMatchDateRange(shard, suspectMatchIds).catch(() => ({ label: "기간 확인 실패" })),
       ]);
 
-      const commonOutcomes = await mapWithConcurrency(commonMatchIds, 8, async (matchId) => {
-        const [matchData, replayAnalysis] = await Promise.all([
-          fetchMatch(shard, matchId),
-          analyzeMatch(shard, matchId, player.id, player.attributes.name, { includeNoTeamDamage: true }),
-        ]);
-        if (!matchData?.data?.attributes || !Array.isArray(matchData?.included) || !replayAnalysis) throw new Error("매치 데이터 누락");
+      const commonOutcomes = await mapWithConcurrency(commonMatchIds, 12, async (matchId) => {
+        const matchData = await fetchMatch(shard, matchId);
+        if (!matchData?.data?.attributes || !Array.isArray(matchData?.included)) throw new Error("매치 데이터 누락");
 
         const playerParticipant = findParticipantByPlayerId(matchData, player.id);
         const suspectParticipant = findParticipantByPlayerId(matchData, suspect.id);
@@ -291,7 +288,6 @@ export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch
           teamRelation: playerRoster?.id && suspectRoster?.id
             ? (playerRoster.id === suspectRoster.id ? "같은 팀" : "다른 팀")
             : "팀 정보 없음",
-          replay: replayAnalysis.replay,
         };
       });
       const commonMatches = commonOutcomes.filter((item) => item.status === "fulfilled").map((item) => item.value).filter(Boolean);
@@ -315,6 +311,38 @@ export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch
     } catch (error) {
       console.error(error);
       res.status(500).json({ error: "저격 의심 조회 중 오류가 발생했습니다. API 제한 또는 일시적인 네트워크 문제일 수 있습니다." });
+    }
+  });
+
+  app.get("/api/replays/:matchId", async (req, res) => {
+    if (!PUBG_API_KEY) {
+      return res.status(500).json({ error: "PUBG_API_KEY가 설정되지 않았습니다." });
+    }
+
+    const matchId = String(req.params.matchId || "").trim();
+    const playerName = String(req.query.playerName || "").trim();
+    const shard = normalizeShard(req.query.shard);
+    if (!matchId || !playerName) {
+      return res.status(400).json({ error: "플레이어 닉네임과 매치 ID를 확인해주세요." });
+    }
+
+    try {
+      const player = await fetchPlayer(shard, playerName);
+      if (!player) {
+        return res.status(404).json({ error: "조회 중 오류가 발생했습니다. 닉네임과 서버를 다시 확인해주세요." });
+      }
+      const analysis = await analyzeMatch(shard, matchId, player.id, player.attributes.name, { includeNoTeamDamage: true });
+      if (!analysis) throw new Error("리플레이 데이터를 찾을 수 없습니다.");
+      res.json({
+        matchId,
+        playerName: player.attributes.name,
+        mapName: analysis.mapName,
+        mapCode: analysis.mapCode,
+        replay: analysis.replay,
+      });
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: "2D 리플레이 데이터를 불러오지 못했습니다." });
     }
   });
 

@@ -1268,14 +1268,21 @@ nav a:hover {
   text-align:right
 }
 .sniper-match { display:block; padding:0; overflow:hidden; align-items:stretch; }
-.sniper-match-head { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,280px); gap:20px; align-items:center; padding:20px 23px; }
+.sniper-match-toggle { display:block; width:100%; padding:0; border:0; border-radius:0; background:transparent; color:inherit; text-align:left; }
+.sniper-match-toggle:hover { background:#fff8ec; }
+.sniper-match-head { display:grid; grid-template-columns:minmax(0,1fr) auto 24px; gap:20px; align-items:center; padding:20px 23px; }
 .sniper-match-head strong { font-size:17px; }
 .sniper-match-head span { font-size:14px; color:var(--muted); }
+.sniper-match-head small { display:block; margin-top:5px; color:var(--muted); font-size:12px; }
 .sniper-match-head code { color:var(--muted); font-size:12px; }
+.sniper-match-open-icon { color:var(--accent); font-size:22px!important; text-align:center; }
 .sniper-match .match-replay { margin:0; padding:20px 23px; border:0; border-top:1px solid var(--line); }
 .sniper-match .replay-heading { margin-bottom:12px; }
+.sniper-replay-loading { margin:0; padding:20px 23px; border-top:1px solid var(--line); color:var(--muted); font-size:14px; }
+.sniper-replay-loading.is-error { color:#873b38; }
 @media(max-width:720px) {
-  .sniper-match-head { grid-template-columns:1fr; gap:10px; padding:17px; }
+  .sniper-match-head { grid-template-columns:minmax(0,1fr) 24px; gap:10px; padding:17px; }
+  .sniper-match-head>div { grid-row:span 2; }
   .sniper-match-head code { text-align:left; }
   .sniper-match .match-replay { padding:17px; }
 }

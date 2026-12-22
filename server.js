@@ -276,6 +276,14 @@ export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch
 
         const playerRoster = findRosterByParticipantId(matchData, playerParticipant.id);
         const suspectRoster = findRosterByParticipantId(matchData, suspectParticipant.id);
+        const participantsById = new Map(matchData.included
+          .filter((item) => item.type === "participant")
+          .map((participant) => [participant.id, participant]));
+        const rosterPlayers = (playerRoster?.relationships?.participants?.data || [])
+          .map((participantRef) => participantsById.get(participantRef.id))
+          .filter(Boolean);
+        const playerStats = playerParticipant.attributes?.stats || {};
+        const teamSurvivalSeconds = Math.max(0, ...rosterPlayers.map((participant) => Number(participant.attributes?.stats?.timeSurvived) || 0));
 
         const attributes = matchData.data.attributes;
         return {
@@ -288,6 +296,12 @@ export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch
           teamRelation: playerRoster?.id && suspectRoster?.id
             ? (playerRoster.id === suspectRoster.id ? "같은 팀" : "다른 팀")
             : "팀 정보 없음",
+          teamMembers: rosterPlayers.map((participant) => participant.attributes?.stats?.name).filter(Boolean),
+          teamSurvivalSeconds: Math.floor(teamSurvivalSeconds),
+          teamRank: Number(playerStats.winPlace) || null,
+          kills: Number(playerStats.kills) || 0,
+          damageDealt: Number(playerStats.damageDealt) || 0,
+          dbnos: Number(playerStats.DBNOs) || 0,
         };
       });
       const commonMatches = commonOutcomes.filter((item) => item.status === "fulfilled").map((item) => item.value).filter(Boolean);

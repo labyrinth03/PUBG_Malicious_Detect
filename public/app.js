@@ -634,22 +634,32 @@ function renderSummary(data) {
 
 function renderSniperResults(data) {
   const matches = data.matches
-    .map((match) => `
+    .map((match) => {
+      const teamMembers = match.teamMembers?.length ? match.teamMembers : [data.playerName];
+      return `
       <article class="sniper-match">
         <button class="sniper-match-toggle" type="button" data-sniper-match-id="${escapeHtml(match.matchId)}" aria-expanded="false">
-          <div class="sniper-match-head">
+          <div class="sniper-match-heading">
             <div>
               <strong>${escapeHtml(match.playedAt)} · ${escapeHtml(match.mapName)}</strong>
               <span>${escapeHtml(match.teamRelation)} · ${escapeHtml(match.matchType)} · ${escapeHtml(match.gameMode)}</span>
-              <small>눌러서 2D 리플레이 보기</small>
             </div>
             <code>${escapeHtml(match.matchId)}</code>
-            <span class="sniper-match-open-icon" aria-hidden="true">＋</span>
+            <span class="sniper-match-open-icon" aria-hidden="true">2D 리플레이 보기　＋</span>
+          </div>
+          <div class="sniper-match-members"><span>팀원 (본인 포함)</span><strong>${teamMembers.map(escapeHtml).join(" · ")}</strong></div>
+          <div class="sniper-match-stats">
+            <div><span>팀 순위</span><strong>${match.teamRank ? `${match.teamRank}위` : "기록 없음"}</strong></div>
+            <div><span>팀 생존시간</span><strong>${formatSurvival(match.teamSurvivalSeconds)}</strong></div>
+            <div><span>킬</span><strong>${match.kills ?? 0}</strong></div>
+            <div><span>입힌 피해</span><strong>${Number(match.damageDealt || 0).toFixed(1)}</strong></div>
+            <div><span>기절</span><strong>${match.dbnos ?? 0}</strong></div>
           </div>
         </button>
         <div class="sniper-match-detail" data-sniper-match-detail="${escapeHtml(match.matchId)}" hidden></div>
       </article>
-    `)
+    `;
+    })
     .join("");
 
   for (const match of currentMatches) stopReplayAnimation(match.matchId);
@@ -732,7 +742,7 @@ sniperResultsBox.addEventListener("click", async (event) => {
     const otherDetail = otherCard.querySelector(".sniper-match-detail");
     const otherMatchId = otherToggle?.dataset.sniperMatchId;
     otherToggle?.setAttribute("aria-expanded", "false");
-    otherCard.querySelector(".sniper-match-open-icon").textContent = "＋";
+    otherCard.querySelector(".sniper-match-open-icon").textContent = "2D 리플레이 보기　＋";
     otherDetail.hidden = true;
     otherDetail.innerHTML = "";
     delete otherDetail.dataset.loaded;
@@ -744,7 +754,7 @@ sniperResultsBox.addEventListener("click", async (event) => {
   const detail = card.querySelector(".sniper-match-detail");
   if (isOpen) {
     toggle.setAttribute("aria-expanded", "false");
-    card.querySelector(".sniper-match-open-icon").textContent = "＋";
+    card.querySelector(".sniper-match-open-icon").textContent = "2D 리플레이 보기　＋";
     detail.hidden = true;
     detail.innerHTML = "";
     delete detail.dataset.loaded;
@@ -755,7 +765,7 @@ sniperResultsBox.addEventListener("click", async (event) => {
   }
 
   toggle.setAttribute("aria-expanded", "true");
-  card.querySelector(".sniper-match-open-icon").textContent = "−";
+  card.querySelector(".sniper-match-open-icon").textContent = "접기　−";
   detail.hidden = false;
   const match = currentMatches.find((item) => item.matchId === matchId);
   if (match) await openSniperReplay(card, match);

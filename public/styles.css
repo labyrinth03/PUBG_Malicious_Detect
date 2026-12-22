@@ -1879,3 +1879,29 @@ body { background:var(--bg); color:var(--text); }
 .status:not(.error) { background:#eaf3f1; border-color:#c5dbd6; color:#32665f; }
 .status.error { background:#faeceb; border-color:#e7c5c2; color:#873b38; }
 .empty { color:var(--muted); }
+
+/* Warm amber accent */
+:root {
+  --accent:#a65f12;
+  --accent-dark:#884a0f;
+  --accent-button:#d28a2e;
+  --soft:#fff2e2;
+}
+.brand-mark {
+  background-color:#fff2e2;
+  background-image:
+    radial-gradient(circle at 10px 8px,#d28a2e 0 2px,transparent 2.5px),
+    linear-gradient(#d28a2e,#d28a2e),
+    radial-gradient(circle at 18px 14px,#d28a2e 0 2px,transparent 2.5px),
+    linear-gradient(#d28a2e,#d28a2e),
+    radial-gradient(circle at 10px 20px,#d28a2e 0 2px,transparent 2.5px),
+    linear-gradient(#d28a2e,#d28a2e);
+  background-position:0 0,8px 7px,0 0,8px 13px,0 0,8px 19px;
+  background-size:auto,16px 2px,auto,16px 2px,auto,16px 2px;
+  background-repeat:no-repeat;
+  box-shadow:0 0 0 1px #ecd9c4;
+}
+.shard-options label:has(input:checked) { background:#fff2e2; border-color:#d9a367; color:#8c4f12; }
+.status:not(.error) { background:#fff5e9; border-color:#ead1b3; color:#87551f; }
+.search-row button,.sniper-fields button { background:var(--accent-button); color:#30271c; }
+.search-row button:hover,.sniper-fields button:hover { background:#bd741d; color:#fff; }

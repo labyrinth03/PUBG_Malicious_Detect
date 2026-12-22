@@ -52,15 +52,16 @@ test("team damage API reports partial failure separately from a valid empty resu
   assert.equal(result.teamKillMatches, 0);
 });
 
-test("common matches require both rosters and exclude same-team matches", async (t) => {
+test("common matches include same-team matches and matches with incomplete roster data", async (t) => {
   const get = await serve(t, upstream(["different", "same", "unknown"], {
     different: match("different"), same: match("same", { sameTeam: true }), unknown: match("unknown", { missingTeam: true }),
   }));
   const result = await get("/api/sniper-check?playerName=A&suspectName=B");
   assert.equal(result.commonCandidateMatches, 3);
-  assert.equal(result.analyzedCommonMatches, 2);
-  assert.equal(result.failedMatches, 1);
-  assert.deepEqual(result.matches.map((item) => item.matchId), ["different"]);
+  assert.equal(result.analyzedCommonMatches, 3);
+  assert.equal(result.failedMatches, 0);
+  assert.deepEqual(result.matches.map((item) => item.matchId), ["different", "same", "unknown"]);
+  assert.deepEqual(result.matches.map((item) => item.teamRelation), ["다른 팀", "같은 팀", "팀 정보 없음"]);
 });
 
 test("all failed matches remain explicitly failed, including date coverage", async (t) => {

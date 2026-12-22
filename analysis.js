@@ -47,7 +47,7 @@ function getValidLocation(character, mapSizeCm) {
   return { x, y, ...(Number.isFinite(z) ? { z } : {}) };
 }
 
-export async function analyzeMatchData(matchData, matchId, playerId, playerName, fetchTelemetry) {
+export async function analyzeMatchData(matchData, matchId, playerId, playerName, fetchTelemetry, { includeNoTeamDamage = false } = {}) {
   if (!matchData?.data?.attributes || !Array.isArray(matchData.included)) throw new Error("매치 데이터 누락");
 
   const participants = matchData.included.filter((item) => item.type === "participant");
@@ -465,7 +465,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   const lobbyTime = replayPhases.find((phase) => phase.type === "lobby")?.elapsedSeconds ?? (Number.isFinite(firstPositionTime) ? firstPositionTime : 0);
   const latestLandingTime = Math.max(...friendlyReplayPlayers.flatMap((player) => player.phaseEvents.map((phase) => phase.elapsedSeconds)), 0);
 
-  if (teamKillDamage < 0.05) return null;
+  if (teamKillDamage < 0.05 && !includeNoTeamDamage) return null;
 
   return {
     matchId,

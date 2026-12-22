@@ -175,20 +175,21 @@ export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch
     return results;
   }
 
-  async function analyzeMatch(shard, matchId, playerId, playerName) {
-    const cacheKey = `${shard}:${playerId}:${matchId}`;
+  async function analyzeMatch(shard, matchId, playerId, playerName, options = {}) {
+    const includeNoTeamDamage = Boolean(options.includeNoTeamDamage);
+    const cacheKey = `${shard}:${playerId}:${matchId}:${includeNoTeamDamage ? "replay" : "teamkill"}`;
     if (analysisCache.has(cacheKey)) return analysisCache.get(cacheKey);
 
     return cachePromise(
       analysisCache,
       cacheKey,
-      analyzeMatchUncached(shard, matchId, playerId, playerName),
+      analyzeMatchUncached(shard, matchId, playerId, playerName, { includeNoTeamDamage }),
       MAX_ANALYSIS_CACHE_ENTRIES
     );
   }
 
-  async function analyzeMatchUncached(shard, matchId, playerId, playerName) {
-    return analyzeMatchData(await fetchMatch(shard, matchId), matchId, playerId, playerName, fetchTelemetry);
+  async function analyzeMatchUncached(shard, matchId, playerId, playerName, options) {
+    return analyzeMatchData(await fetchMatch(shard, matchId), matchId, playerId, playerName, fetchTelemetry, options);
   }
 
   app.get("/api/teamkills/:playerName", async (req, res) => {
@@ -265,9 +266,12 @@ export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch
         getMatchDateRange(shard, suspectMatchIds).catch(() => ({ label: "기간 확인 실패" })),
       ]);
 
-      const commonOutcomes = await mapWithConcurrency(commonMatchIds, 12, async (matchId) => {
-        const matchData = await fetchMatch(shard, matchId);
-        if (!matchData?.data?.attributes || !matchData?.included) throw new Error("매치 데이터 누락");
+      const commonOutcomes = await mapWithConcurrency(commonMatchIds, 8, async (matchId) => {
+        const [matchData, replayAnalysis] = await Promise.all([
+          fetchMatch(shard, matchId),
+          analyzeMatch(shard, matchId, player.id, player.attributes.name, { includeNoTeamDamage: true }),
+        ]);
+        if (!matchData?.data?.attributes || !Array.isArray(matchData?.included) || !replayAnalysis) throw new Error("매치 데이터 누락");
 
         const playerParticipant = findParticipantByPlayerId(matchData, player.id);
         const suspectParticipant = findParticipantByPlayerId(matchData, suspect.id);
@@ -275,16 +279,19 @@ export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch
 
         const playerRoster = findRosterByParticipantId(matchData, playerParticipant.id);
         const suspectRoster = findRosterByParticipantId(matchData, suspectParticipant.id);
-        if (!playerRoster?.id || !suspectRoster?.id) throw new Error("팀 데이터 누락");
-        if (playerRoster.id === suspectRoster.id) return null;
 
         const attributes = matchData.data.attributes;
         return {
           matchId,
           playedAt: new Date(attributes.createdAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }),
           mapName: MAP_NAMES[attributes.mapName] || attributes.mapName || "알 수 없음",
+          mapCode: attributes.mapName,
           matchType: modeText(attributes.matchType),
           gameMode: gameModeText(attributes.gameMode),
+          teamRelation: playerRoster?.id && suspectRoster?.id
+            ? (playerRoster.id === suspectRoster.id ? "같은 팀" : "다른 팀")
+            : "팀 정보 없음",
+          replay: replayAnalysis.replay,
         };
       });
       const commonMatches = commonOutcomes.filter((item) => item.status === "fulfilled").map((item) => item.value).filter(Boolean);

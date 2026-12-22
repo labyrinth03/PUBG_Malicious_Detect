@@ -1267,6 +1267,18 @@ nav a:hover {
   word-break:break-all;
   text-align:right
 }
+.sniper-match { display:block; padding:0; overflow:hidden; align-items:stretch; }
+.sniper-match-head { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,280px); gap:20px; align-items:center; padding:20px 23px; }
+.sniper-match-head strong { font-size:17px; }
+.sniper-match-head span { font-size:14px; color:var(--muted); }
+.sniper-match-head code { color:var(--muted); font-size:12px; }
+.sniper-match .match-replay { margin:0; padding:20px 23px; border:0; border-top:1px solid var(--line); }
+.sniper-match .replay-heading { margin-bottom:12px; }
+@media(max-width:720px) {
+  .sniper-match-head { grid-template-columns:1fr; gap:10px; padding:17px; }
+  .sniper-match-head code { text-align:left; }
+  .sniper-match .match-replay { padding:17px; }
+}
 @media(min-width:800px) {
   .search-grid>.search-panel {
     min-height:428px

@@ -122,7 +122,9 @@ function renderMatchReplay(match) {
   }
 
   const mapFile = replayMapFiles[match.replay?.mapCode];
-  if (!mapFile || !match.replay) return "";
+  if (!mapFile || !match.replay) {
+    return `<section class="match-replay replay-unavailable"><h3 class="match-title">2D 매치 리플레이</h3><p>이 매치는 현재 2D 리플레이 지도를 지원하지 않습니다.</p></section>`;
+  }
 
   const replay = match.replay;
   const duration = Math.max(0, Math.ceil(replay.durationSeconds || 0));
@@ -632,17 +634,22 @@ function renderSniperResults(data) {
   const matches = data.matches
     .map((match) => `
       <article class="sniper-match">
-        <div>
-          <strong>${escapeHtml(match.playedAt)} · ${escapeHtml(match.mapName)}</strong>
-          <span>${escapeHtml(match.matchType)} · ${escapeHtml(match.gameMode)}</span>
+        <div class="sniper-match-head">
+          <div>
+            <strong>${escapeHtml(match.playedAt)} · ${escapeHtml(match.mapName)}</strong>
+            <span>${escapeHtml(match.teamRelation)} · ${escapeHtml(match.matchType)} · ${escapeHtml(match.gameMode)}</span>
+          </div>
+          <code>${escapeHtml(match.matchId)}</code>
         </div>
-        <code>${escapeHtml(match.matchId)}</code>
+        ${renderMatchReplay(match)}
       </article>
     `)
     .join("");
 
+  currentMatches = data.matches;
+  for (const match of currentMatches) replayStates.delete(match.matchId);
   sniperResultsBox.innerHTML = `
-    <p class="detail-note">공통 매치 후보 ${data.commonCandidateMatches}개 중 ${data.analyzedCommonMatches}개 분석 성공 · ${data.failedMatches}개 실패. 같은 팀 경기는 제외합니다.</p>
+    <p class="detail-note">두 플레이어가 함께 참가한 공통 매치 ${data.commonMatchCount}개입니다. 같은 팀으로 참가한 매치도 포함합니다.${data.failedMatches > 0 ? ` ${data.failedMatches}개 매치는 분석하지 못했습니다.` : ""}</p>
     <div class="sniper-summary">
       <div>
         <strong>${data.commonMatchCount}</strong>
@@ -658,9 +665,10 @@ function renderSniperResults(data) {
       </div>
     </div>
     <div class="sniper-list">
-      ${matches || `<div class="empty">${data.failedMatches > 0 ? "일부 매치 분석에 실패했습니다. 분석에 성공한 매치에서는 서로 다른 팀으로 참가한 기록이 없습니다." : "분석한 매치에서 서로 다른 팀으로 참가한 기록이 없습니다."}</div>`}
+      ${matches || `<div class="empty">${data.failedMatches > 0 ? "일부 매치 분석에 실패했습니다. 함께 참가한 매치 정보를 확인할 수 없습니다." : "두 플레이어가 함께 참가한 공통 매치가 없습니다."}</div>`}
     </div>
   `;
+  initializeReplayMaps(sniperResultsBox, currentMatches);
 }
 
 function renderPagination(totalPages) {
@@ -836,7 +844,11 @@ function renderMatches(matches) {
     })
     .join("");
 
-  for (const root of resultsBox.querySelectorAll(".match-replay[data-replay-id]")) {
+  initializeReplayMaps(resultsBox, matches);
+}
+
+function initializeReplayMaps(container, matches) {
+  for (const root of container.querySelectorAll(".match-replay[data-replay-id]")) {
     const match = matches.find((item) => item.matchId === root.dataset.replayId);
     if (!match?.replay) continue;
     if (root.closest(".match-detail")?.hidden) continue;
@@ -984,7 +996,7 @@ async function runSniperSearch(playerName, suspectName, shard, options) {
   if (options.hideSniperView) {
     sniperView.hidden = true;
   }
-  options.setStatus("두 플레이어의 조회 가능한 매치 ID를 비교 중입니다.");
+  options.setStatus("공통 매치와 2D 리플레이 데이터를 조회 중입니다.");
 
   try {
     const params = new URLSearchParams({ playerName, suspectName, shard });
@@ -997,7 +1009,6 @@ async function runSniperSearch(playerName, suspectName, shard, options) {
 
     options.clearStatus();
     clearSniperResultStatus();
-    renderSniperResults(data);
     resultMyPlayerInput.value = data.playerName;
     resultSuspectPlayerInput.value = data.suspectName;
     setSelectedShard(sniperResultForm, data.shard);
@@ -1005,6 +1016,7 @@ async function runSniperSearch(playerName, suspectName, shard, options) {
     homeView.hidden = true;
     resultsView.hidden = true;
     sniperView.hidden = false;
+    renderSniperResults(data);
     sniperView.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
     sniperResultsBox.innerHTML = "";

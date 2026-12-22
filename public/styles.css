@@ -1905,3 +1905,44 @@ body { background:var(--bg); color:var(--text); }
 .status:not(.error) { background:#fff5e9; border-color:#ead1b3; color:#87551f; }
 .search-row button,.sniper-fields button { background:var(--accent-button); color:#30271c; }
 .search-row button:hover,.sniper-fields button:hover { background:#bd741d; color:#fff; }
+
+/* Stronger hierarchy and tighter form layout */
+.hero { padding-top:42px; padding-bottom:26px; }
+.hero .eyebrow { font-size:12px; margin-bottom:12px; }
+.hero h1 { font-size:54px; margin-bottom:14px; }
+.hero-description { font-size:19px; line-height:1.7; }
+.section-heading { margin-bottom:22px; }
+.section-heading .eyebrow { font-size:12px; }
+.section-heading h2 { font-size:27px; }
+.section-heading>span { font-size:14px; }
+.search-grid>.search-panel { min-height:0; }
+.search-grid>.search-panel>.search-form { margin-top:18px; }
+.search-panel { padding:28px 30px 25px; }
+.search-panel .eyebrow { font-size:12px; margin-bottom:10px; }
+.search-panel h2 { font-size:32px; line-height:1.25; margin-bottom:10px; }
+.tool-description { min-height:0; margin-bottom:0; font-size:17px; line-height:1.65; }
+.shard-options { margin-top:22px; margin-bottom:0; gap:10px; }
+.shard-options legend { font-size:15px; margin-bottom:9px; }
+.shard-options label { min-height:42px; padding:8px 14px; font-size:15px; }
+.shard-options input { width:15px; height:15px; }
+.search-form label { font-size:15px; margin-bottom:8px; }
+.search-row input:not([type=radio]),.sniper-fields input:not([type=radio]) { height:50px; font-size:15px; }
+.search-row button,.sniper-fields button { height:50px; font-size:15px; }
+.sniper-fields { gap:12px; }
+.sniper-fields button { height:50px; }
+.field-hint { margin-top:12px; font-size:12px; }
+.intro-panel { margin-top:36px; }
+.intro-grid strong { font-size:17px; }
+.intro-grid p { font-size:14px; }
+.analysis-note { font-size:13px; line-height:1.7; }
+@media(max-width:720px) {
+  .hero { padding-top:34px; padding-bottom:22px; }
+  .hero h1 { font-size:38px; }
+  .hero-description { font-size:16px; }
+  .section-heading h2 { font-size:23px; }
+  .search-panel { padding:23px 20px; }
+  .search-panel h2 { font-size:27px; }
+  .tool-description { font-size:15px; }
+  .shard-options { margin-top:18px; }
+  .search-grid>.search-panel>.search-form { margin-top:17px; }
+}

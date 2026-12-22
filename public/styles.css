@@ -1596,15 +1596,16 @@ nav a:hover {
   --line:#303736;
   --text:#f2f0ea;
   --muted:#929a95;
-  --accent:#e7be4b;
-  --accent-dark:#f0ce68;
+  --accent:#79aaa4;
+  --accent-dark:#a4cbc5;
   --danger:#ff988e;
   --soft-danger:#40211f;
   --success:#a3c8ae;
   --soft-success:#202f27;
+  --soft:#1d292a;
 }
 body {
-  font-family:"42dot Sans","Pretendard","Segoe UI","Malgun Gothic",Arial,sans-serif;
+  font-family:"SUIT","SUIT Variable","Pretendard","Segoe UI","Malgun Gothic",Arial,sans-serif;
   background:var(--bg);
   letter-spacing:-.01em;
 }
@@ -1655,7 +1656,7 @@ nav { gap:27px; color:var(--muted); font-size:13px; font-weight:500; }
   color:#a2aaa4;
   font-size:12px;
 }
-.shard-options label:has(input:checked) { background:var(--soft); border-color:#8d7431; color:var(--accent); }
+.shard-options label:has(input:checked) { background:var(--soft); border-color:#42615e; color:var(--accent); }
 .search-form label { color:var(--text); font-size:12px; font-weight:600; }
 .search-row { grid-template-columns:minmax(0,1fr) 156px; gap:10px; }
 .search-row input:not([type=radio]),.sniper-fields input:not([type=radio]) {
@@ -1685,7 +1686,7 @@ nav { gap:27px; color:var(--muted); font-size:13px; font-weight:500; }
 .step-number { color:var(--accent); font-size:10px; }
 .intro-grid strong { color:var(--text); font-size:15px; font-weight:600; }
 .intro-grid p { color:var(--muted); font-size:11px; line-height:1.7; }
-.analysis-note { border:0; border-left:2px solid #64552a; border-radius:0; background:#111515; color:var(--muted); }
+.analysis-note { border:0; border-left:2px solid #42615e; border-radius:0; background:#111515; color:var(--muted); }
 .site-footer { border-color:var(--line); background:#101313; }
 .footer-inner { padding:23px 0 26px; }
 .footer-brand { color:var(--text); font-size:12px; font-weight:600; }
@@ -1809,20 +1810,6 @@ nav { gap:27px; color:var(--muted); font-size:13px; font-weight:500; }
   border-radius:7px;
   box-shadow:0 0 0 1px #343a34;
 }
-.hero { position:relative; isolation:isolate; }
-.hero::after {
-  content:"";
-  position:absolute;
-  z-index:-1;
-  right:20px;
-  top:50%;
-  width:210px;
-  aspect-ratio:1;
-  transform:translateY(-50%);
-  background:url("/assets/topographic-emblem.png") center/contain no-repeat;
-  opacity:.28;
-  pointer-events:none;
-}
 .match-meta { font-size:12px; line-height:1.55; }
 .detail-list { font-size:13px; line-height:1.6; }
 .weapon-columns .match-title { font-size:13px; }
@@ -1832,7 +1819,6 @@ nav { gap:27px; color:var(--muted); font-size:13px; font-weight:500; }
 .team-damage-header { font-size:12px; }
 .team-damage-row { font-size:13px; }
 @media(max-width:720px) {
-  .hero::after { right:0; width:105px; opacity:.16; }
   .match-meta { font-size:11px; }
   .detail-list,.weapon-list,.team-damage-row { font-size:12px; }
   .weapon-columns .match-title,.team-damage-header { font-size:12px; }

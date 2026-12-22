@@ -1605,7 +1605,7 @@ nav a:hover {
   --soft:#1d292a;
 }
 body {
-  font-family:"SUIT","SUIT Variable","Pretendard","Segoe UI","Malgun Gothic",Arial,sans-serif;
+  font-family:"Pretendard","Segoe UI","Malgun Gothic",Arial,sans-serif;
   background:var(--bg);
   letter-spacing:-.01em;
 }
@@ -1882,20 +1882,20 @@ body { background:var(--bg); color:var(--text); }
 
 /* Warm amber accent */
 :root {
-  --accent:#a65f12;
+  --accent:#9a5c00;
   --accent-dark:#884a0f;
-  --accent-button:#d28a2e;
+  --accent-button:#ffb60e;
   --soft:#fff2e2;
 }
 .brand-mark {
   background-color:#fff2e2;
   background-image:
-    radial-gradient(circle at 10px 8px,#d28a2e 0 2px,transparent 2.5px),
-    linear-gradient(#d28a2e,#d28a2e),
-    radial-gradient(circle at 18px 14px,#d28a2e 0 2px,transparent 2.5px),
-    linear-gradient(#d28a2e,#d28a2e),
-    radial-gradient(circle at 10px 20px,#d28a2e 0 2px,transparent 2.5px),
-    linear-gradient(#d28a2e,#d28a2e);
+    radial-gradient(circle at 10px 8px,#ffb60e 0 2px,transparent 2.5px),
+    linear-gradient(#ffb60e,#ffb60e),
+    radial-gradient(circle at 18px 14px,#ffb60e 0 2px,transparent 2.5px),
+    linear-gradient(#ffb60e,#ffb60e),
+    radial-gradient(circle at 10px 20px,#ffb60e 0 2px,transparent 2.5px),
+    linear-gradient(#ffb60e,#ffb60e);
   background-position:0 0,8px 7px,0 0,8px 13px,0 0,8px 19px;
   background-size:auto,16px 2px,auto,16px 2px,auto,16px 2px;
   background-repeat:no-repeat;
@@ -1904,13 +1904,23 @@ body { background:var(--bg); color:var(--text); }
 .shard-options label:has(input:checked) { background:#fff2e2; border-color:#d9a367; color:#8c4f12; }
 .status:not(.error) { background:#fff5e9; border-color:#ead1b3; color:#87551f; }
 .search-row button,.sniper-fields button { background:var(--accent-button); color:#30271c; }
-.search-row button:hover,.sniper-fields button:hover { background:#bd741d; color:#fff; }
+.search-row button:hover,.sniper-fields button:hover { background:#e6a300; color:#30271c; }
 
 /* Stronger hierarchy and tighter form layout */
 .hero { padding-top:42px; padding-bottom:26px; }
 .hero .eyebrow { font-size:12px; margin-bottom:12px; }
 .hero h1 { font-size:54px; margin-bottom:14px; }
 .hero-description { font-size:19px; line-height:1.7; }
+.hero h1 { font-family:"SUIT","SUIT Variable","Pretendard",sans-serif; }
+.hero { display:grid; grid-template-columns:minmax(0,1fr) minmax(250px,380px); align-items:center; gap:36px; }
+.hero-logo { width:100%; margin:0; text-align:center; }
+.hero-logo img { display:block; width:100%; height:auto; object-fit:contain; }
+.hero-logo figcaption { margin-top:-10px; color:#58656b; font-size:12px; font-weight:600; letter-spacing:.12em; }
+.hero-logo figcaption span { padding:0 5px; color:var(--accent); }
+@media(max-width:1000px) and (min-width:721px) {
+  .hero { grid-template-columns:minmax(0,1fr) minmax(200px,260px); gap:22px; }
+  .hero h1 { font-size:46px; }
+}
 .section-heading { margin-bottom:22px; }
 .section-heading .eyebrow { font-size:12px; }
 .section-heading h2 { font-size:27px; }
@@ -1937,7 +1947,10 @@ body { background:var(--bg); color:var(--text); }
 .analysis-note { font-size:13px; line-height:1.7; }
 @media(max-width:720px) {
   .hero { padding-top:34px; padding-bottom:22px; }
+  .hero { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .hero-logo { display:none; }
   .hero h1 { font-size:38px; }
+  .hero-logo figcaption { font-size:9px; letter-spacing:.06em; }
   .hero-description { font-size:16px; }
   .section-heading h2 { font-size:23px; }
   .search-panel { padding:23px 20px; }

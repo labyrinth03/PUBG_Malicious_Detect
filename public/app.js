@@ -520,6 +520,8 @@ function replayWeaponIconUrl(weapon, weaponCode = "") {
   if (!code || /^(none|unknown)$/i.test(code)) return "/assets/pubg-icons/Killfeed/Death.png";
   if (/WeapTurret_KillTruck_Main_C/i.test(code)) return "/assets/pubg-icons/Killfeed/Kill_Truck_Turret.png";
   const aliases = {
+    WeapBerylM762_C: "BerylM762",
+    WeapM762_C: "BerylM762",
     WeapDuncansHK416_C: "HK416",
     WeapLunchmeatsAK47_C: "AK47",
     WeapJuliesKar98k_C: "Kar98k",
@@ -533,6 +535,9 @@ function replayWeaponIconUrl(weapon, weaponCode = "") {
     WeapPanzerFaust100M1_C: "PanzerFaust100M",
     WeapCrossbow_1_C: "Crossbow",
   };
+  if (/^(beryl|m762)$/i.test(String(weapon || "").trim())) {
+    return "/assets/pubg-icons/Weapon/Main/Item_Weapon_BerylM762_C.png";
+  }
   if (/^Weap/i.test(code)) {
     if (/WeapJS9_C/i.test(code)) return "";
     const model = aliases[code] || (/Projectile/i.test(code) ? "" : code.replace(/^Weap/i, "").replace(/_C$/, ""));

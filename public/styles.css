@@ -1801,3 +1801,40 @@ nav { gap:27px; color:var(--muted); font-size:13px; font-weight:500; }
   .team-damage-detail { padding:16px; }
   .team-damage-grid { overflow-x:auto; }
 }
+
+/* Detail readability and generated PUBG SUS identity mark */
+.brand-mark {
+  color:transparent;
+  background:#151918 url("/assets/pubg-sus-mark.png") center/contain no-repeat;
+  border-radius:7px;
+  box-shadow:0 0 0 1px #343a34;
+}
+.hero { position:relative; isolation:isolate; }
+.hero::after {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  right:20px;
+  top:50%;
+  width:210px;
+  aspect-ratio:1;
+  transform:translateY(-50%);
+  background:url("/assets/topographic-emblem.png") center/contain no-repeat;
+  opacity:.28;
+  pointer-events:none;
+}
+.match-meta { font-size:12px; line-height:1.55; }
+.detail-list { font-size:13px; line-height:1.6; }
+.weapon-columns .match-title { font-size:13px; }
+.weapon-list { font-size:13px; line-height:1.55; }
+.replay-heading p { font-size:12px; line-height:1.6; }
+.team-damage-detail .detail-note { font-size:12px; line-height:1.6; }
+.team-damage-header { font-size:12px; }
+.team-damage-row { font-size:13px; }
+@media(max-width:720px) {
+  .hero::after { right:0; width:105px; opacity:.16; }
+  .match-meta { font-size:11px; }
+  .detail-list,.weapon-list,.team-damage-row { font-size:12px; }
+  .weapon-columns .match-title,.team-damage-header { font-size:12px; }
+  .replay-heading p,.team-damage-detail .detail-note { font-size:11px; }
+}

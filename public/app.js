@@ -394,10 +394,7 @@ function updateReplay(root, match, state) {
 
   const activeEvents = replay.events.filter((event) => time >= event.elapsedSeconds && time - event.elapsedSeconds <= 0.9);
   const pulseBySlot = new Map();
-  const exactPositionByMarkerId = new Map();
   for (const event of activeEvents) {
-    if (event.attackerMarkerId && event.attackerLocation) exactPositionByMarkerId.set(event.attackerMarkerId, event.attackerLocation);
-    if (event.victimMarkerId && event.victimLocation) exactPositionByMarkerId.set(event.victimMarkerId, event.victimLocation);
     if (event.type === "friendly") {
       pulseBySlot.set(event.attackerSlot, "friendly");
       if (event.victimSlot) pulseBySlot.set(event.victimSlot, "friendly");
@@ -419,7 +416,7 @@ function updateReplay(root, match, state) {
       continue;
     }
     const isDowned = lifeState?.type === "downed";
-    const location = exactPositionByMarkerId.get(player.markerId) || interpolateReplayPosition(player.positions, time);
+    const location = interpolateReplayPosition(player.positions, time);
     if (!location) {
       marker.hidden = true;
       continue;

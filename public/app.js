@@ -178,6 +178,7 @@ function renderMatchReplay(match) {
           <div class="replay-blue-overlay" data-replay-blue-overlay></div>
           <div class="replay-zone replay-zone-warning" data-replay-zone="warning"></div>
           <div class="replay-zone replay-zone-safety" data-replay-zone="safety"></div>
+          <div class="replay-zone replay-zone-red" data-replay-zone="red"></div>
         </div>
         <div class="replay-markers">${markers}</div>
         <div class="replay-phase-badge" data-replay-phase-label>자기장 정보 없음</div>
@@ -210,6 +211,7 @@ function renderMatchReplay(match) {
         <span class="replay-event-legend"><i class="enemy-hit-key"></i>적군 적중</span>
         <span class="replay-event-legend"><i class="safe-zone-key"></i>안전구역</span>
         <span class="replay-event-legend"><i class="warning-zone-key"></i>자기장 경계</span>
+        <span class="replay-event-legend"><i class="red-zone-key"></i>레드존</span>
       </div>
     </section>
   `;
@@ -329,11 +331,13 @@ function updateReplay(root, match, state) {
   } else if (blueOverlay) {
     blueOverlay.hidden = true;
   }
-  for (const type of ["warning", "safety"]) {
+  for (const type of ["warning", "safety", "red"]) {
     const circle = root.querySelector(`[data-replay-zone="${type}"]`);
     // The warning ring represents the next phase and should snap to each new phase.
     // The safety zone follows the interpolated position used by the blue overlay.
-    const zone = type === "warning" ? zoneSample?.warning : currentSafety;
+    const zone = type === "warning"
+      ? zoneSample?.warning
+      : type === "red" ? zoneSample?.redZone : currentSafety;
     if (!circle || !zone) {
       if (circle) circle.hidden = true;
       continue;

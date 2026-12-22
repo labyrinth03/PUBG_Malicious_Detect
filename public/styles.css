@@ -863,6 +863,7 @@ nav a:hover {
 }
 .replay-zone-warning { border-color:#fff; background:transparent }
 .replay-zone-safety { border:0; background:transparent }
+.replay-zone-red { border:0; background:rgba(255, 35, 35, .5); }
 .replay-blue-overlay {
   position:absolute;
   inset:0;
@@ -1122,6 +1123,7 @@ nav a:hover {
 .enemy-hit-key { background:#278bff }
 .safe-zone-key { border:1px solid #d8f3a8; background:#b7ed5d35 }
 .warning-zone-key { border:1px solid #4b9dff; background:#247bff35 }
+.red-zone-key { background:rgba(255, 35, 35, .5) }
 .replay-slot-note { color:#929ba6; font-size:11px }
 .replay-controls {
   display:flex;

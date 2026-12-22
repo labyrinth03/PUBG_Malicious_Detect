@@ -185,6 +185,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
       if (elapsedSeconds !== null) {
         const safetyCenter = getValidLocation({ location: gameState.safetyZonePosition }, replayMapSizeCm);
         const warningCenter = getValidLocation({ location: gameState.poisonGasWarningPosition }, replayMapSizeCm);
+        const redZoneCenter = getValidLocation({ location: gameState.redZonePosition }, replayMapSizeCm);
         replayZones.push({
           elapsedSeconds,
           safety: safetyCenter && Number.isFinite(gameState.safetyZoneRadius)
@@ -192,6 +193,9 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
             : null,
           warning: warningCenter && Number.isFinite(gameState.poisonGasWarningRadius)
             ? { ...warningCenter, radius: gameState.poisonGasWarningRadius }
+            : null,
+          redZone: redZoneCenter && Number.isFinite(gameState.redZoneRadius)
+            ? { ...redZoneCenter, radius: gameState.redZoneRadius }
             : null,
         });
       }

@@ -1824,3 +1824,58 @@ nav { gap:27px; color:var(--muted); font-size:13px; font-weight:500; }
   .weapon-columns .match-title,.team-damage-header { font-size:12px; }
   .replay-heading p,.team-damage-detail .detail-note { font-size:11px; }
 }
+
+/* Light slate and teal theme */
+:root {
+  --bg:#f3f5f3;
+  --panel:#ffffff;
+  --line:#dce3e0;
+  --text:#202b31;
+  --muted:#68767c;
+  --accent:#337e78;
+  --accent-dark:#245f5b;
+  --soft:#e8f1ef;
+  --danger:#a84340;
+  --soft-danger:#f9eceb;
+  --success:#286a55;
+  --soft-success:#e8f3ee;
+}
+body { background:var(--bg); color:var(--text); }
+.site-header,.site-footer { background:#fff; border-color:var(--line); }
+.brand-light,.footer-brand { color:var(--text); }
+.brand-mark { background:#e8efed url("/assets/pubg-sus-mark.png") center/contain no-repeat; box-shadow:0 0 0 1px #d5e0dc; }
+.header-caption,.footer-inner p { color:#7b898e; }
+.site-header nav { color:#526168; }
+.site-header nav a:hover { color:var(--accent); }
+.hero h1,.section-heading h2,.result-toolbar h1 { color:var(--text); }
+.hero-description,.section-heading>span,.tool-description,.intro-grid p { color:var(--muted); }
+.search-panel,.result-search-panel,.match-card,.empty { background:var(--panel); border-color:var(--line); box-shadow:0 8px 24px rgba(34,52,49,.045); }
+.search-panel h2,.match-title,.team-damage-detail h3,.intro-grid strong { color:var(--text); }
+.search-panel .eyebrow,.section-heading .eyebrow,.step-number { color:var(--accent); }
+.shard-options legend,.search-form label { color:#45545a; }
+.shard-options label { background:#f8faf9; color:#56646a; border-color:#d5dfdc; }
+.shard-options label:has(input:checked) { background:#e7f1ef; border-color:#8bb6b0; color:#276c66; }
+.shard-options input { accent-color:var(--accent); }
+.search-row input:not([type=radio]),.sniper-fields input:not([type=radio]) { background:#fbfcfb; border-color:#cdd8d4; color:var(--text); }
+.search-row input::placeholder,.sniper-fields input::placeholder { color:#89969a; }
+.search-row button,.sniper-fields button { background:var(--accent); color:#fff; box-shadow:none; }
+.search-row button:hover,.sniper-fields button:hover { background:var(--accent-dark); }
+.field-hint { color:#718086; }
+.intro-panel { border-color:var(--line); }
+.intro-grid>div { border-color:var(--line); }
+.analysis-note { background:#edf3f1; color:#59676c; border-color:var(--accent); }
+.result-search-panel { background:#fff; }
+.summary>div+div,.sniper-summary>div+div { border-color:var(--line); }
+.summary span,.sniper-summary span,.match-meta,.detail-list dt,.team-damage-header { color:var(--muted); }
+.match-toggle:hover { background:#f3f7f5; }
+.match-card.expanded .match-head,.team-damage-detail,.team-damage-grid { border-color:var(--line); }
+.damaged-teammates { color:#425057; }
+.damage-badge { background:var(--soft-danger); color:var(--danger); }
+.received-damage-badge { background:var(--soft-success); color:var(--success); }
+.detail-list dd,.weapon-list li span:last-child { color:#354249; }
+.weapon-list li,.team-damage-row { border-color:#e3e9e6; }
+.match-replay { border-color:var(--line); }
+.replay-heading p,.replay-unavailable p,.team-damage-detail .detail-note { color:var(--muted); }
+.status:not(.error) { background:#eaf3f1; border-color:#c5dbd6; color:#32665f; }
+.status.error { background:#faeceb; border-color:#e7c5c2; color:#873b38; }
+.empty { color:var(--muted); }

@@ -367,7 +367,7 @@ function replayAircraftPosition(replay, time) {
   return interpolateReplayPosition(samples, time);
 }
 
-function replayPlayerPlaneExitTime(player) {
+function replayPlayerPlaneExitTime(player, replay = null) {
   const aircraftTypes = ["BP_Aircraft_C", "BP_Aircraft", "Aircraft", "Plane"];
   const vehicleLeaveTime = (player.phaseEvents || []).find((event) => event.type === "plane-exit")?.elapsedSeconds;
   if (Number.isFinite(vehicleLeaveTime)) return vehicleLeaveTime;
@@ -376,9 +376,19 @@ function replayPlayerPlaneExitTime(player) {
   positions.forEach((position, index) => {
     if (aircraftTypes.some((aircraftType) => String(position.vehicleId || "").includes(aircraftType))) lastAircraftIndex = index;
   });
-  return lastAircraftIndex >= 0 && positions[lastAircraftIndex + 1]
-    ? positions[lastAircraftIndex + 1].elapsedSeconds
-    : null;
+  if (lastAircraftIndex >= 0 && positions[lastAircraftIndex + 1]) return positions[lastAircraftIndex + 1].elapsedSeconds;
+  const aircraftPathEnd = Math.max(...(replay?.aircraftPositions || []).map((position) => Number(position.elapsedSeconds)).filter(Number.isFinite), -Infinity);
+  return Number.isFinite(aircraftPathEnd) ? aircraftPathEnd : null;
+}
+
+function replayPlayerHasFreshPositionAfterPlaneExit(player, time, planeExitTime) {
+  if (!Number.isFinite(planeExitTime) || time < planeExitTime) return true;
+  const latestPosition = [...(player.positions || [])].reverse().find((position) => position.elapsedSeconds <= time);
+  if (!latestPosition || latestPosition.elapsedSeconds < planeExitTime) return false;
+  if (replayMovementKind(latestPosition.vehicleId) === "aircraft") return false;
+  // Position telemetry is usually sampled every few seconds. Discard an old
+  // leave-position when no later samples arrived instead of pinning it forever.
+  return time - latestPosition.elapsedSeconds <= 8;
 }
 
 function replayLifeState(player, time) {
@@ -434,10 +444,12 @@ function updateReplay(root, match, state) {
   const mapHeight = map.clientHeight || 1;
   const zoom = state.zoom || 1;
   const followedPlayer = replay.players.find((player) => player.markerId === state.followPlayerMarker);
-  const followedExitTime = followedPlayer && replayPlayerPlaneExitTime(followedPlayer);
+  const followedExitTime = followedPlayer && replayPlayerPlaneExitTime(followedPlayer, replay);
   const followedLocation = followedPlayer && Number.isFinite(followedExitTime) && time < followedExitTime
     ? replayAircraftPosition(replay, time) || interpolateReplayPosition(followedPlayer.positions, time)
-    : followedPlayer && interpolateReplayPosition(followedPlayer.positions, time);
+    : followedPlayer && replayPlayerHasFreshPositionAfterPlaneExit(followedPlayer, time, followedExitTime)
+      ? interpolateReplayPosition(followedPlayer.positions, time)
+      : null;
   if (followedLocation && !state.drag) {
     const maxPanX = mapWidth * (zoom - 1) / 2;
     const maxPanY = mapHeight * (zoom - 1) / 2;
@@ -590,7 +602,11 @@ function updateReplay(root, match, state) {
     }
     const isDowned = lifeState?.type === "downed";
     const isDownedPulse = isDowned && time >= lifeState.elapsedSeconds && time - lifeState.elapsedSeconds <= 0.9;
-    const planeExitTime = replayPlayerPlaneExitTime(player);
+    const planeExitTime = replayPlayerPlaneExitTime(player, replay);
+    if (!replayPlayerHasFreshPositionAfterPlaneExit(player, time, planeExitTime)) {
+      marker.hidden = true;
+      continue;
+    }
     const location = Number.isFinite(planeExitTime) && time < planeExitTime
       ? replayAircraftPosition(replay, time) || interpolateReplayPosition(player.positions, time)
       : interpolateReplayPosition(player.positions, time);

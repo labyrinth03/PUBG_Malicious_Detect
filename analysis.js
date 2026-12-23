@@ -481,7 +481,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   const firstPositionTime = Math.min(...replayPlayers.flatMap((player) => player.positions.map((position) => position.elapsedSeconds)), Infinity);
   const aircraftTypes = ["BP_Aircraft_C", "BP_Aircraft", "Aircraft", "Plane"];
   const friendlyReplayPlayers = replayPlayers.filter((player) => player.isFriendly);
-  const aircraftPositions = friendlyReplayPlayers.flatMap((player) => player.positions
+  const aircraftPositions = replayPlayers.flatMap((player) => player.positions
     .filter((position) => aircraftTypes.some((aircraftType) => String(position.vehicleId || "").includes(aircraftType)))
     .map((position) => ({ ...position, playerMarkerId: player.markerId })));
   const planeExitCandidates = friendlyReplayPlayers.flatMap((player) => {

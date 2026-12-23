@@ -385,11 +385,13 @@ function replayPlayerPlaneExitTime(player, replay = null) {
 
 function replayPlayerHasFreshPositionAfterPlaneExit(player, time, planeExitTime) {
   if (!Number.isFinite(planeExitTime) || time < planeExitTime) return true;
-  const latestPosition = [...(player.positions || [])].reverse().find((position) => position.elapsedSeconds <= time);
+  const positions = player.positions || [];
+  const latestPosition = [...positions].reverse().find((position) => position.elapsedSeconds <= time);
   if (!latestPosition || latestPosition.elapsedSeconds < planeExitTime) return false;
   if (replayMovementKind(latestPosition.vehicleId) === "aircraft") return false;
-  // Position telemetry is usually sampled every few seconds. Discard an old
-  // leave-position when no later samples arrived instead of pinning it forever.
+  // Interpolate across recorded samples even when telemetry has gaps longer
+  // than eight seconds. Only expire a position after the final sample.
+  if (positions.some((position) => position.elapsedSeconds > time && replayMovementKind(position.vehicleId) !== "aircraft")) return true;
   return time - latestPosition.elapsedSeconds <= 8;
 }
 

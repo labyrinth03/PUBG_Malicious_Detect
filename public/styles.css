@@ -2197,7 +2197,8 @@ body { background:var(--bg); color:var(--text); font-family:"Pretendard","Segoe 
   .search-panel-title h2 { font-size:19px; }
   .tool-description { font-size:13px; }
   .shard-options { margin-bottom:16px; }
-  .search-row { grid-template-columns:minmax(0,1fr) 112px; gap:8px; }
+  .shard-options label { flex:none; padding:0 8px; white-space:nowrap; }
+  .search-row { grid-template-columns:minmax(0,1fr) 104px; gap:8px; }
   .search-row button,.sniper-fields button { padding:0 10px; font-size:14px; }
   .search-row input:not([type=radio]),.sniper-fields input:not([type=radio]) { padding:0 11px; font-size:14px; }
   .sniper-fields { grid-template-columns:1fr; gap:12px; }

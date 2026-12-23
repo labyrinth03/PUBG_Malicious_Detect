@@ -166,7 +166,7 @@ function renderMatchReplay(match) {
       <i class="replay-movement-indicator" aria-hidden="true">
         <svg class="movement-plane" viewBox="0 0 20 16"><path d="m1 9 7-2 2-6 2-.5.3 6.1 6.7 1.2v1.5l-6.8.4-.9 5.1-1.5.2-.8-4.8-6.1.4z"/></svg>
         <svg class="movement-car" viewBox="0 0 20 14"><path d="M3 5.2 4.5 2h11l1.5 3.2 2 1.2v5.1h-2.1a2 2 0 0 1-3.8 0H7a2 2 0 0 1-3.8 0H1V6.4l2-1.2ZM5.3 4.5h9.4l-.8-1.3H6.1l-.8 1.3Z"/><circle cx="5.1" cy="10" r="1"/><circle cx="14.9" cy="10" r="1"/></svg>
-        <svg class="movement-parachute" viewBox="0 0 20 16"><path d="M1 7a9 6 0 0 1 18 0h-2a2 2 0 0 0-4 0h-2a2 2 0 0 0-4 0H5a2 2 0 0 0-4 0Zm8 0h2l1.4 6.2 2.6 1.3-.5 1-4.5-1.1-4.5 1.1-.5-1 2.6-1.3L9 7Z"/></svg>
+        <svg class="movement-parachute" viewBox="0 0 20 20"><path d="M2 9a8 6 0 0 1 16 0H2Z"/><path d="m3 9 6 7m8-7-6 7m-1-7v7" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
         <svg class="movement-glider" viewBox="0 0 20 16"><path d="M1 7 8 5l2-4 2 4 7 2-7 1-2 6-2-6zM9 8h2"/></svg>
         <svg class="movement-motorcycle" viewBox="0 0 20 16"><circle cx="4" cy="12" r="2.5"/><circle cx="16" cy="12" r="2.5"/><path d="m4 12 3-5h4l3 5m-5-5 2-3h3l2 3M7 7l-2-2H3M10 4h2"/></svg>
         <svg class="movement-boat" viewBox="0 0 20 16"><path d="M2 9h16l-3 5H5zM9 2h2v7H9zM11 3l5 5h-5zM2 15q2-2 4 0t4 0 4 0 4 0"/></svg>

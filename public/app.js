@@ -184,12 +184,34 @@ function renderMatchReplay(match) {
       <small class="replay-player-name">${escapeHtml(player.name)}</small>
     </span>
   `).join("");
-  const roster = replay.players.map((player, index) => `
-    <button class="replay-roster-player ${index === 0 || replay.players[index - 1].teamId !== player.teamId ? "is-team-start" : ""}" type="button" data-player-roster="${player.markerId}" style="--roster-team-color:${player.isFriendly ? ["#f4c544", "#f58635", "#4c9eff", "#55c989"][player.slot - 1] : getEnemyTeamColor(player.teamId)}" aria-label="${player.teamId ?? "알 수 없는"}팀 ${escapeHtml(player.name)} 포커싱">
-      <span class="replay-roster-identity"><b>${player.teamId ?? "?"}</b><span>${escapeHtml(player.name)}</span></span>
-      <span class="replay-health-track" aria-hidden="true"><i data-player-health></i></span>
-    </button>
-  `).join("");
+  const rosterTeams = [];
+  const rosterTeamById = new Map();
+  for (const player of replay.players) {
+    const teamKey = player.teamId === null || player.teamId === undefined ? `unknown-${player.markerId}` : String(player.teamId);
+    let team = rosterTeamById.get(teamKey);
+    if (!team) {
+      team = { id: player.teamId, members: [], isFriendly: player.isFriendly };
+      rosterTeamById.set(teamKey, team);
+      rosterTeams.push(team);
+    }
+    team.members.push(player);
+  }
+  const roster = rosterTeams.map((team) => {
+    const teamColor = team.isFriendly ? "#c89516" : getEnemyTeamColor(team.id);
+    return `
+      <section class="replay-team-card" style="--roster-team-color:${teamColor}" aria-label="${team.id ?? "알 수 없는"}팀">
+        <div class="replay-team-badge">${team.id ?? "?"}</div>
+        <div class="replay-team-members">
+          ${team.members.map((player) => `
+            <button class="replay-roster-player" type="button" data-player-roster="${player.markerId}" aria-label="${team.id ?? "알 수 없는"}팀 ${escapeHtml(player.name)} 포커싱">
+              <span class="replay-roster-identity">${escapeHtml(player.name)}</span>
+              <span class="replay-health-track" aria-hidden="true"><i data-player-health></i></span>
+            </button>
+          `).join("")}
+        </div>
+      </section>
+    `;
+  }).join("");
 
   return `
     <section class="match-replay" data-replay-id="${escapeHtml(match.matchId)}">

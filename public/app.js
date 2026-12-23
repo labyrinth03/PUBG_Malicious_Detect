@@ -226,10 +226,36 @@ function renderMatchReplay(match) {
   `;
 }
 
+const enemyTeamPalette = (() => {
+  // Spread hues across red, teal and violet ranges, avoiding the squad's yellow,
+  // orange, blue and green marker colors. The final permutation keeps nearby
+  // team numbers from receiving neighboring hues.
+  const ranges = [[0, 28], [150, 198], [250, 360]];
+  const totalHueRange = ranges.reduce((sum, [start, end]) => sum + end - start, 0);
+  const colors = Array.from({ length: 50 }, (_, index) => {
+    let hueOffset = (index + 0.5) * totalHueRange / 50;
+    let hue = 0;
+    for (const [start, end] of ranges) {
+      const rangeLength = end - start;
+      if (hueOffset < rangeLength) {
+        hue = start + hueOffset;
+        break;
+      }
+      hueOffset -= rangeLength;
+    }
+    const saturation = 72 + (index % 3) * 5;
+    const lightness = 59 + (index % 4) * 4;
+    return `hsl(${hue.toFixed(1)} ${saturation}% ${lightness}%)`;
+  });
+  return Array.from({ length: 50 }, (_, index) => colors[(index * 17) % 50]);
+})();
+
 function getEnemyTeamColor(teamId) {
   const numericTeamId = Number(teamId);
-  const hue = 276 + (Number.isFinite(numericTeamId) ? Math.abs(numericTeamId * 37) % 70 : 0);
-  return `hsl(${hue} 72% 62%)`;
+  const teamIndex = Number.isFinite(numericTeamId) && numericTeamId > 0
+    ? Math.floor(numericTeamId - 1) % enemyTeamPalette.length
+    : 0;
+  return enemyTeamPalette[teamIndex];
 }
 
 function formatZoneDuration(seconds) {

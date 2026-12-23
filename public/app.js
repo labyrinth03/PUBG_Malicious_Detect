@@ -238,16 +238,6 @@ function renderMatchReplay(match) {
         <div class="replay-status-badge" data-replay-state-label hidden></div>
         <div class="replay-alive-badge" data-replay-alive>생존 0</div>
         <div class="replay-killfeed" data-replay-killfeed aria-label="킬 로그"></div>
-        <div class="replay-controls">
-          <button class="replay-play" type="button" data-replay-play aria-label="리플레이 재생">
-            <svg class="replay-play-icon replay-icon-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 3.2a1 1 0 0 1 1.5-.86l9.3 6.8a1.05 1.05 0 0 1 0 1.72L7 17.66a1 1 0 0 1-1.5-.86z"/></svg>
-            <svg class="replay-play-icon replay-icon-pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4.5v14H4zm7.5 0H16v14h-4.5z"/></svg>
-          </button>
-          <span class="replay-time" data-replay-current>0분 0초</span>
-          <input class="replay-seek" type="range" min="0" max="${duration}" step="0.2" value="0" data-replay-seek aria-label="리플레이 시간" />
-          <span class="replay-time">${formatElapsed(duration)}</span>
-        </div>
-        ${replay.players.every((player) => player.positions.length === 0) ? '<div class="replay-no-positions">이 매치의 팀원 위치 기록을 찾을 수 없습니다.</div>' : ""}
         <div class="replay-zoom-controls" aria-label="지도 확대 축소">
           <button type="button" data-replay-zoom="in" aria-label="지도 확대">+</button>
           <button type="button" data-replay-zoom="out" aria-label="지도 축소">−</button>
@@ -258,6 +248,16 @@ function renderMatchReplay(match) {
             </select>
           </label>
         </div>
+        <div class="replay-controls">
+          <button class="replay-play" type="button" data-replay-play aria-label="리플레이 재생">
+            <svg class="replay-play-icon replay-icon-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 3.2a1 1 0 0 1 1.5-.86l9.3 6.8a1.05 1.05 0 0 1 0 1.72L7 17.66a1 1 0 0 1-1.5-.86z"/></svg>
+            <svg class="replay-play-icon replay-icon-pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4.5v14H4zm7.5 0H16v14h-4.5z"/></svg>
+          </button>
+          <span class="replay-time" data-replay-current>0분 0초</span>
+          <input class="replay-seek" type="range" min="0" max="${duration}" step="0.2" value="0" data-replay-seek aria-label="리플레이 시간" />
+          <span class="replay-time">${formatElapsed(duration)}</span>
+        </div>
+        ${replay.players.every((player) => player.positions.length === 0) ? '<div class="replay-no-positions">이 매치의 팀원 위치 기록을 찾을 수 없습니다.</div>' : ""}
         </div>
       </div>
     </section>

@@ -23,7 +23,7 @@ export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch
   const matchCache = new Map();
   const telemetryRequests = new Map();
   const analysisCache = new Map();
-  const ALLOWED_SHARDS = new Set(["steam", "kakao", "psn", "xbox", "stadia"]);
+  const ALLOWED_SHARDS = new Set(["steam", "kakao", "psn", "xbox"]);
 
   app.use(express.static(path.join(__dirname, "public")));
 

@@ -1080,7 +1080,7 @@ nav a:hover {
   color:#fff;
   font:inherit
 }
-.replay-speed-control option { color:#111 }
+.replay-speed-control option { color:#fff; background:#171b1f }
 .replay-no-positions {
   position:absolute;
   inset:50% auto auto 50%;

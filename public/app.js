@@ -369,6 +369,8 @@ function replayAircraftPosition(replay, time) {
 
 function replayPlayerPlaneExitTime(player) {
   const aircraftTypes = ["BP_Aircraft_C", "BP_Aircraft", "Aircraft", "Plane"];
+  const vehicleLeaveTime = (player.phaseEvents || []).find((event) => event.type === "plane-exit")?.elapsedSeconds;
+  if (Number.isFinite(vehicleLeaveTime)) return vehicleLeaveTime;
   const positions = player.positions || [];
   let lastAircraftIndex = -1;
   positions.forEach((position, index) => {
@@ -599,9 +601,13 @@ function updateReplay(root, match, state) {
     marker.hidden = false;
     marker.style.left = `${mapXPercent(location.x)}%`;
     marker.style.top = `${mapYPercent(location.y)}%`;
+    const exitedPlane = Number.isFinite(planeExitTime) && time >= planeExitTime;
+    const movementLocation = exitedPlane && replayMovementKind(location.vehicleId) === "aircraft"
+      ? { ...location, vehicleId: null }
+      : location;
     const movementType = Number.isFinite(planeExitTime) && time < planeExitTime
       ? "aircraft"
-      : replayMovementType(player, time, replay, location);
+      : replayMovementType(player, time, replay, movementLocation);
     marker.classList.toggle("is-aircraft", movementType === "aircraft");
     marker.classList.toggle("is-glider", movementType === "glider");
     marker.classList.toggle("is-in-vehicle", ["vehicle", "motorcycle", "boat", "armored", "truck", "train", "quad", "snowmobile", "sportscar", "suv", "buggy", "bicycle", "tuk"].includes(movementType));
@@ -634,6 +640,7 @@ function updateReplay(root, match, state) {
 
 function replayWeaponIconKind(weapon, weaponCode = "") {
   const code = String(weaponCode || "");
+  const value = String(weapon || "");
   if (/Mortar_Projectile|Mortar.*Projectile/i.test(code)) return "weapon-throwable throwable-mortar";
   if (/ProjGrenade|Grenade.*Projectile/i.test(code)) return "weapon-throwable throwable-frag";
   if (/ProjMolotov|MolotovFire|FireEffectController|JerryCanFire|IncendiaryDebuff/i.test(code)) return "weapon-throwable throwable-molotov";
@@ -641,10 +648,24 @@ function replayWeaponIconKind(weapon, weaponCode = "") {
   if (/ProjC4|C4.*Projectile/i.test(code)) return "weapon-throwable throwable-c4";
   if (/ProjStickyGrenade|Sticky.*Projectile/i.test(code)) return "weapon-throwable throwable-sticky";
   if (/PanzerFaust.*Projectile/i.test(code)) return "weapon-throwable throwable-panzer";
+  if (/Bluezonebomb|BlueZone.*Grenade|Bz.*Grenade/i.test(code) || /bluezone grenade|bz grenade/i.test(value)) return "weapon-throwable throwable-bluezone";
+  if (/Smoke.*Grenade|ProjSmoke|SmokeBomb/i.test(code) || /smoke grenade/i.test(value)) return "weapon-throwable throwable-smoke";
+  if (/Stun.*Grenade|Flash.*Grenade|ProjStun/i.test(code) || /stun grenade|flashbang/i.test(value)) return "weapon-throwable throwable-stun";
+  if (/Decoy.*Grenade|ProjDecoy/i.test(code) || /decoy grenade/i.test(value)) return "weapon-throwable throwable-decoy";
   if (/Weap(Pan|Machete|Sickle|Cowbar)/i.test(code)) return "weapon-melee";
   if (/Proj|Projectile/i.test(code) && !/^Weap/i.test(code)) return "weapon-special";
-  const value = String(weapon || "");
   if (/^(none|unknown|알 수 없음)$/i.test(value)) return "weapon-unknown";
+  if (/bluezone grenade|bz grenade/i.test(value)) return "weapon-throwable throwable-bluezone";
+  if (/smoke grenade/i.test(value)) return "weapon-throwable throwable-smoke";
+  if (/stun grenade|flashbang/i.test(value)) return "weapon-throwable throwable-stun";
+  if (/decoy grenade/i.test(value)) return "weapon-throwable throwable-decoy";
+  if (/frag grenade|fragmentation grenade/i.test(value)) return "weapon-throwable throwable-frag";
+  if (/molotov/i.test(value)) return "weapon-throwable throwable-molotov";
+  if (/incendiary/i.test(value)) return "weapon-throwable throwable-incendiary";
+  if (/sticky bomb/i.test(value)) return "weapon-throwable throwable-sticky";
+  if (/c4/i.test(value)) return "weapon-throwable throwable-c4";
+  if (/mortar/i.test(value)) return "weapon-throwable throwable-mortar";
+  if (/panzerfaust/i.test(value)) return "weapon-throwable throwable-panzer";
   if (/dacia|uaz|mirado|buggy|motorcycle|motorbike|scooter|quad|rony|zima|van|porter|tukshai|coupe|brdm|truck|boat|aquarail|snowmobile|glider|vehicle/i.test(value)) return "weapon-vehicle";
   if (/grenade|molotov|c4|explosive|panzerfaust|bluezone|redzone/i.test(value)) return "weapon-special";
   if (/pan|machete|crowbar|sickle|melee/i.test(value)) return "weapon-melee";
@@ -659,17 +680,21 @@ function replayWeaponIcon(weapon, weaponCode = "") {
     return '<svg viewBox="0 0 20 16" aria-hidden="true"><path d="M1 7h5l2-3h5l1 2h3l2 2v2h-5l-2-1h-3l-2 3H8l1-3H1zM14 5V2h2v4M4 10h3l-1 4H4z"/></svg>';
   }
   if (kind.includes("weapon-throwable")) {
-    const iconPaths = {
-      "throwable-frag": "M8.25 2.1h7.5v1.65l2.1 1.2v2.4c1.4 1.35 2.25 3.25 2.25 5.3a6.1 6.1 0 0 1-12.2 0c0-2.05.85-3.95 2.25-5.3v-2.4l2.1-1.2V2.1zM8 1h8.1v1.4H8zM7.9 5.5h8.2M7.1 8h9.8M6.4 10.5h11.2M6.2 13h11.6",
-      "throwable-molotov": "M8 5h4v5l2 2v3H6v-3l2-2zM9 5V2l2-2 1 2-1 3M8 11h4",
-      "throwable-incendiary": "M8 6h4v4l2 2v3H6v-3l2-2zM8 5c-1-2 2-2 1-5 3 2 3 4 2 6M7 12h6",
-      "throwable-c4": "M4 3h12v11H4zM7 6h2v2H7zM11 6h2v2h-2zM7 10h6M9 1h2v2H9z",
-      "throwable-sticky": "M10 1a5 5 0 0 1 5 5v2l2 2v3H3v-3l2-2V6a5 5 0 0 1 5-5zM8 5h4M8 8h4M9 13v2h2v-2",
-      "throwable-panzer": "M2 6h10v4H2zM12 7h6v2h-6zM5 10h3v4H5zM16 4l2-2v2l-2 2z",
-      "throwable-mortar": "M4 2h5l2 7h4v2H8L6 5H4zM3 12h14v2H3zM5 14v2m10-2v2",
+    const icons = {
+      "throwable-frag": '<path d="M8 4h8v2l2 1.5v2.2a6 6 0 0 1 1.4 3.8 7.4 7.4 0 0 1-14.8 0A6 6 0 0 1 6 9.7V7.5L8 6z"/><path d="M7 2h9v2H7zm0 7h10M5.8 12h12.4M6 15h12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M15 4h3l2 2-1 1h-4z"/>',
+      "throwable-molotov": '<path d="M8 19h8v-2.1c0-1.4-1.1-2.3-1.6-3.5V8h-1V5H10v3H9.6v5.4c-.5 1.2-1.6 2.1-1.6 3.5z"/><path d="M10 5V3h4v2zm1-2c-.8-1 1-1.6 1-3 .8 1 1.4 1.8 1 3"/>',
+      "throwable-incendiary": '<path d="M8 19h8v-2.1c0-1.4-1.1-2.3-1.6-3.5V8h-1V5H10v3H9.6v5.4c-.5 1.2-1.6 2.1-1.6 3.5z"/><path d="M10 5V3h4v2zm1-2c-.8-1 1-1.6 1-3 .8 1 1.4 1.8 1 3"/><path d="M4 8q-2 2 0 4m16-4q2 2 0 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+      "throwable-c4": '<path d="M5 5h14v12H5zM8 3h8v2H8zM8 17h8v2H8z"/><path d="M8 8h2v2H8zm6 0h2v2h-2zm-6 4h8v2H8z" fill="#171b1f"/>',
+      "throwable-sticky": '<path d="M4 6h16v11H4zM7 3h10v3H7zM7 17h10v2H7z"/><path d="M7 9h2v5H7zm4 0h2v5h-2zm4 0h2v5h-2z" fill="#171b1f"/><path d="M18 3l3-2v3l-3 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+      "throwable-panzer": '<path d="M2 7h12v5H2zM14 8h7v3h-7zM5 12h4v5H5zM3 17h8v2H3z"/><path d="M17 5l2-3 2 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+      "throwable-mortar": '<path d="M6 2h5l3 9 5 2-1 2H9L5 5H3V3h3zM2 16h18v2H2zM5 18v2m12-2v2"/>',
+      "throwable-bluezone": '<path d="M12 2a7 7 0 0 1 7 7v2l2 2v3H3v-3l2-2V9a7 7 0 0 1 7-7zM9 16h6v2H9z"/><path d="M8 6q4-3 8 0M7 9q5-4 10 0" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>',
+      "throwable-smoke": '<path d="M7 5h10v12H7zM9 2h6v3H9zM9 17h6v2H9z"/><path d="M10 8h4v6h-4z" fill="#171b1f"/><path d="M5 4q-2-2 0-3m14 3q2-2 0-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+      "throwable-stun": '<path d="M8 3h8v2l2 2v9l-2 2H8l-2-2V7l2-2zM9 1h6v2H9z"/><path d="M8 8h8M8 11h8M8 14h8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+      "throwable-decoy": '<path d="M8 4h8v2l2 1.5v2.2a6 6 0 0 1 1.4 3.8 7.4 7.4 0 0 1-14.8 0A6 6 0 0 1 6 9.7V7.5L8 6zM7 2h9v2H7z"/><path d="M4 6 2 4m18 2 2-2M3 11H1m22 0h-2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
     };
-    const key = [...Object.keys(iconPaths)].find((name) => kind.includes(name));
-    return `<svg viewBox="0 0 20 16" aria-hidden="true"><path d="${iconPaths[key]}"/></svg>`;
+    const key = [...Object.keys(icons)].find((name) => kind.includes(name));
+    return `<svg viewBox="0 0 24 20" aria-hidden="true">${icons[key] || icons["throwable-frag"]}</svg>`;
   }
   const paths = {
     "weapon-firearm": "M2 8h8l2-2h3v2l3 1v2h-5l-2-1h-3l-2 3H8l1-3H2zM13 7V4h2v3",

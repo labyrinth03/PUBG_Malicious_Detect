@@ -254,6 +254,18 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
       continue;
     }
 
+    if (replayMapSizeCm && event._T === "LogVehicleLeave") {
+      const replayPlayer = replayPlayerForCharacter(event.character);
+      const vehicleId = String(event.vehicle?.vehicleType || event.vehicle?.vehicleId || "");
+      const elapsedSeconds = elapsedSecondsAt(event);
+      if (replayPlayer && elapsedSeconds !== null && /BP_Aircraft|Aircraft|Plane/i.test(vehicleId)) {
+        replayPlayer.phaseEvents.push({ type: "plane-exit", elapsedSeconds });
+        const location = getValidLocation(event.character, replayMapSizeCm);
+        if (location) replayPlayer.positions.push({ elapsedSeconds, ...location, vehicleId: null, vehicleName: null });
+      }
+      continue;
+    }
+
     if (replayMapSizeCm && (event._T === "LogPlayerKill" || event._T === "LogPlayerKillV2")) {
       const replayPlayer = replayPlayerForCharacter(event.victim);
       const elapsedSeconds = elapsedSecondsAt(event);

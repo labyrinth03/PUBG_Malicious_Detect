@@ -2174,7 +2174,7 @@ body { background:var(--bg); color:var(--text); font-family:"Pretendard","Segoe 
 .replay-heading { margin-bottom:12px; }
 .replay-heading p,.replay-unavailable p { color:var(--muted); font-size:13px; }
 .replay-map-name { border-color:var(--line); color:var(--text); }
-.replay-map { width:min(100%,900px); aspect-ratio:1; border-color:var(--line); border-radius:8px; }
+.replay-map { width:min(100%,760px); aspect-ratio:1; border-color:var(--line); border-radius:8px; }
 .replay-phase-badge,.replay-zoom-controls,.replay-controls,.replay-killfeed-item { border-color:#d7dedb; }
 .replay-controls { color:var(--text); }
 .sniper-match-toggle { background:transparent !important; color:var(--text); }

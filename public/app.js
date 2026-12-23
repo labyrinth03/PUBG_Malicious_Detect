@@ -1029,7 +1029,7 @@ function initializeReplayMaps(container, matches) {
       const searchPlayer = match.replay.players.find((player) => player.isSearchPlayer);
       state.followPlayerMarker = searchPlayer?.markerId;
       state.zoom = 2;
-      state.time = match.replay.phases?.lobby || 0;
+      state.time = match.replay.phases?.plane ?? match.replay.phases?.lobby ?? 0;
       const location = searchPlayer && interpolateReplayPosition(searchPlayer.positions, state.time);
       const map = root.querySelector(".replay-map");
       if (location && map.clientWidth && map.clientHeight) {
@@ -1412,13 +1412,28 @@ document.addEventListener("click", (event) => {
   if (!toggle) return;
 
   const matchId = toggle.dataset.matchId;
+  let shouldAutoPlay = false;
   if (expandedMatchIds.has(matchId)) {
     expandedMatchIds.delete(matchId);
   } else {
     expandedMatchIds.add(matchId);
+    shouldAutoPlay = true;
   }
 
   renderCurrentPage();
+  if (shouldAutoPlay) {
+    requestAnimationFrame(() => {
+      const match = currentMatches.find((item) => item.matchId === matchId);
+      const root = resultsBox.querySelector(`.match-replay[data-replay-id="${CSS.escape(matchId)}"]`);
+      if (!match?.replay || !root) return;
+      const state = replayStates.get(matchId);
+      if (!state) return;
+      state.time = match.replay.phases?.plane ?? match.replay.phases?.lobby ?? 0;
+      state.lastFrame = null;
+      updateReplay(root, match, state);
+      root.querySelector("[data-replay-play]")?.click();
+    });
+  }
 });
 
 document.addEventListener("pointerdown", (event) => {

@@ -220,7 +220,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
       }
       if (replayPlayer && location && elapsedSeconds !== null) {
         const previousPosition = replayPlayer.positions.at(-1);
-        const sampleInterval = replayPlayer.isFriendly ? 0.8 : 2;
+        const sampleInterval = replayPlayer.isFriendly ? 0.5 : 0.75;
           const vehicleId = event.vehicle?.vehicleType || event.vehicle?.vehicleId || null;
         const movementChanged = previousPosition && String(previousPosition.vehicleId || "") !== String(vehicleId || "");
         if (!previousPosition || movementChanged || elapsedSeconds - previousPosition.elapsedSeconds >= sampleInterval) {

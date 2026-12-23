@@ -1257,17 +1257,42 @@ document.addEventListener("click", (event) => {
     const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
     if (!match?.replay || !root) return;
     const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null, zoom: 1, panX: 0, panY: 0 };
-    state.playing = false;
     if (state.frameId) cancelAnimationFrame(state.frameId);
-    state.frameId = null;
     state.time = Number(phaseButton.dataset.phaseTime) || 0;
+    state.playing = true;
+    state.lastFrame = null;
     replayStates.set(match.matchId, state);
     const playButton = root.querySelector("[data-replay-play]");
     if (playButton) {
-      playButton.textContent = "▶";
-      playButton.setAttribute("aria-label", "리플레이 재생");
+      playButton.textContent = "Ⅱ";
+      playButton.setAttribute("aria-label", "리플레이 일시정지");
     }
     updateReplay(root, match, state);
+    const tick = (now) => {
+      if (!state.playing || !root.isConnected) {
+        state.playing = false;
+        state.frameId = null;
+        return;
+      }
+      if (state.lastFrame !== null) state.time += (now - state.lastFrame) / 1000 * (state.speed || 1);
+      state.lastFrame = now;
+      const duration = match.replay.durationSeconds || 0;
+      if (state.time >= duration) {
+        state.time = duration;
+        state.playing = false;
+        state.frameId = null;
+        state.lastFrame = null;
+        if (playButton) {
+          playButton.textContent = "▶";
+          playButton.setAttribute("aria-label", "리플레이 재생");
+        }
+        updateReplay(root, match, state);
+        return;
+      }
+      updateReplay(root, match, state);
+      state.frameId = requestAnimationFrame(tick);
+    };
+    state.frameId = requestAnimationFrame(tick);
     return;
   }
 

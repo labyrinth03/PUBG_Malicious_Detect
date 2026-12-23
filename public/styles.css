@@ -1815,9 +1815,7 @@ nav { gap:27px; color:var(--muted); font-size:13px; font-weight:500; }
 .damaged-teammates { color:#c7cbc5; font-size:13px; }
 .damage-badge { padding:6px 10px; border-radius:4px; font-size:12px; font-weight:600; }
 .match-detail {
-  display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(360px,.82fr);
-  align-items:start;
+  display:block;
 }
 .match-body { display:block; padding:21px 22px; }
 .detail-list { gap:9px; margin:0 0 21px; font-size:11px; }
@@ -1829,11 +1827,11 @@ nav { gap:27px; color:var(--muted); font-size:13px; font-weight:500; }
 .weapon-list { font-size:11px; }
 .weapon-list li { border-color:#29302c; padding:7px 0; }
 .weapon-list li span:last-child { color:#c9cdc7; }
-.match-replay { padding:21px 18px; border:0; border-left:1px solid var(--line); }
+.match-replay { padding:24px 22px; border:0; border-top:1px solid var(--line); }
 .replay-heading { margin-bottom:12px; }
 .replay-heading .match-title { font-size:16px; }
 .replay-heading p { font-size:10px; }
-.replay-map { border-color:#3b4539; border-radius:4px; }
+.replay-map { width:min(100%,900px); aspect-ratio:1; border-color:#3b4539; border-radius:4px; }
 .team-damage-detail { grid-column:1/-1; padding:17px 22px 22px; border-top:1px solid var(--line); }
 .team-damage-detail h3 { margin-bottom:4px; font-size:14px; }
 .team-damage-detail .detail-note { color:var(--muted); font-size:10px; }
@@ -1849,7 +1847,7 @@ nav { gap:27px; color:var(--muted); font-size:13px; font-weight:500; }
   .hero h1 { font-size:46px; }
   .search-grid { gap:16px; }
   .search-panel { padding:22px 20px; }
-  .match-detail { grid-template-columns:minmax(0,1fr); }
+  .match-detail { display:block; }
   .match-replay { border-left:0; border-top:1px solid var(--line); }
 }
 @media(max-width:720px) {
@@ -2176,7 +2174,7 @@ body { background:var(--bg); color:var(--text); font-family:"Pretendard","Segoe 
 .replay-heading { margin-bottom:12px; }
 .replay-heading p,.replay-unavailable p { color:var(--muted); font-size:13px; }
 .replay-map-name { border-color:var(--line); color:var(--text); }
-.replay-map { width:min(100%,760px); border-color:var(--line); border-radius:8px; }
+.replay-map { width:min(100%,900px); aspect-ratio:1; border-color:var(--line); border-radius:8px; }
 .replay-phase-badge,.replay-zoom-controls,.replay-controls,.replay-killfeed-item { border-color:#d7dedb; }
 .replay-controls { color:var(--text); }
 .sniper-match-toggle { background:transparent !important; color:var(--text); }

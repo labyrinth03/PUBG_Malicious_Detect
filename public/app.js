@@ -200,6 +200,7 @@ function renderMatchReplay(match) {
           <div class="replay-zone replay-zone-safety" data-replay-zone="safety"></div>
           <div class="replay-zone replay-zone-red" data-replay-zone="red"></div>
         </div>
+        <svg class="replay-shot-lines" data-replay-shot-lines viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
         <div class="replay-markers">${markers}</div>
         <div class="replay-phase-badge" data-replay-phase-label>자기장 정보 없음</div>
         <div class="replay-status-badge" data-replay-state-label hidden></div>
@@ -454,6 +455,20 @@ function updateReplay(root, match, state) {
   }
 
   const activeEvents = replay.events.filter((event) => time >= event.elapsedSeconds && time - event.elapsedSeconds <= 0.9);
+  const shotLines = root.querySelector("[data-replay-shot-lines]");
+  if (shotLines) {
+    shotLines.innerHTML = activeEvents
+      .filter((event) => event.attackerLocation && event.victimLocation)
+      .slice(-12)
+      .map((event) => {
+        const startX = mapXPercent(event.attackerLocation.x);
+        const startY = mapYPercent(event.attackerLocation.y);
+        const endX = mapXPercent(event.victimLocation.x);
+        const endY = mapYPercent(event.victimLocation.y);
+        return `<line class="replay-shot-line-shadow" x1="${startX}" y1="${startY}" x2="${endX}" y2="${endY}"/><line class="replay-shot-line" x1="${startX}" y1="${startY}" x2="${endX}" y2="${endY}"/>`;
+      })
+      .join("");
+  }
   const pulseBySlot = new Map();
   for (const event of activeEvents) {
     if (event.type === "friendly") {

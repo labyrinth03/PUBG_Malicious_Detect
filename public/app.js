@@ -1387,6 +1387,7 @@ document.addEventListener("click", (event) => {
     if (!match?.replay || !root) return;
     const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null, zoom: 2, panX: 0, panY: 0, speed: 1 };
     state.followPlayerMarker = Number(rosterRow.dataset.playerRoster);
+    state.zoom = Math.max(state.zoom || 1, 2);
     state.focusedKillTime = undefined;
     state.drag = null;
     replayStates.set(match.matchId, state);
@@ -1663,7 +1664,6 @@ document.addEventListener("pointerdown", (event) => {
   const roster = event.target.closest(".replay-player-roster");
   if (roster && event.button === 0) {
     activeRosterDrag = { roster, pointerId: event.pointerId, startY: event.clientY, scrollTop: roster.scrollTop, moved: false };
-    roster.setPointerCapture(event.pointerId);
     return;
   }
 

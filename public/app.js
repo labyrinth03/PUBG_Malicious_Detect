@@ -396,9 +396,13 @@ function updateReplay(root, match, state) {
     }
     // PUBG custom options use zero-based phaseNum; LogPhaseChange starts at phase 1.
     const phaseIndex = Math.max(0, Number(currentPhase) - 1);
-    const phaseOptions = replay.zonePhaseOptions?.find((option) => Number(option.phaseNum ?? option.phase) === Number(currentPhase) - 1)
-      || replay.zonePhaseOptions?.find((option) => Number(option.phaseNum ?? option.phase) === Number(currentPhase))
-      || replay.zonePhaseOptions?.[phaseIndex];
+    const phaseOptionsList = replay.zonePhaseOptions || [];
+    const phaseOptions = phaseOptionsList.find((option) => Number(option.phaseNum ?? option.phase) === Number(currentPhase) - 1)
+      || phaseOptionsList.find((option) => Number(option.phaseNum ?? option.phase) === Number(currentPhase))
+      || phaseOptionsList[phaseIndex]
+      // Some telemetry versions omit the last phase number or use a one-based index.
+      // Keep late-game phase timing available from the final configured zone entry.
+      || (phaseIndex >= phaseOptionsList.length ? phaseOptionsList.at(-1) : null);
     if (currentPhase !== null && phaseOptions) {
       const elapsedInPhase = Math.max(0, time - phaseStartedAt);
       const warningDuration = Math.max(0, Number(phaseOptions.warningDuration ?? phaseOptions.startDelay) || 0);

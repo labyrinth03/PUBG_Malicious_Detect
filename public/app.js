@@ -25,6 +25,7 @@ const submitButton = form.querySelector("button");
 const resultSubmitButton = resultSearchForm.querySelector("button");
 const sniperSubmitButton = sniperForm.querySelector("button");
 const sniperResultSubmitButton = sniperResultForm.querySelector("button");
+const searchTabs = [...document.querySelectorAll("[data-search-tab]")];
 const pageSize = 10;
 const replayStates = new Map();
 const replayMapFiles = {
@@ -47,6 +48,32 @@ let currentPage = 1;
 let currentFailedMatches = 0;
 let currentTotalMatches = 0;
 const expandedMatchIds = new Set();
+let currentSearchMode = "damage";
+
+function setSearchMode(mode) {
+  const isSniper = mode === "sniper";
+  currentSearchMode = isSniper ? "sniper" : "damage";
+  const damagePanel = document.querySelector("#damage-search");
+  damagePanel.hidden = isSniper;
+  sniperPanel.hidden = !isSniper;
+  for (const tab of searchTabs) {
+    const selected = tab.dataset.searchTab === mode;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  }
+}
+
+for (const tab of searchTabs) {
+  tab.addEventListener("click", () => setSearchMode(tab.dataset.searchTab));
+  tab.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const nextMode = tab.dataset.searchTab === "damage" ? "sniper" : "damage";
+    setSearchMode(nextMode);
+    searchTabs.find((candidate) => candidate.dataset.searchTab === nextMode)?.focus();
+  });
+}
+setSearchMode("damage");
 
 function setStatus(message, type = "info") {
   statusBox.hidden = false;
@@ -1033,7 +1060,7 @@ async function runTeamkillSearch(playerName, shard, options) {
   } catch (error) {
     if (options.fromHome) {
       introBox.hidden = false;
-      sniperPanel.hidden = false;
+      setSearchMode(currentSearchMode);
       resultsView.hidden = true;
     }
     resultsBox.innerHTML = "";

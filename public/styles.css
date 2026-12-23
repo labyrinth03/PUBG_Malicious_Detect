@@ -2338,3 +2338,7 @@ body { background:var(--bg); color:var(--text); font-family:"Pretendard","Segoe 
   .replay-player-roster { order:2; }
   .replay-map { order:1; }
 }
+
+.team-damage-header { color:#fff; font-size:13px; }
+.team-damage-row:hover>span,.team-damage-row:hover>strong,
+.team-damage-row:focus>span,.team-damage-row:focus>strong { background:#f0f2f3; }

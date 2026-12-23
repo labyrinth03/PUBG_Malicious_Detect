@@ -428,19 +428,59 @@ function downloadReplayRecording(blob, matchId) {
 }
 
 async function startReplayRecording(root, match, button) {
-  if (!navigator.mediaDevices?.getDisplayMedia || !window.MediaRecorder || !window.CropTarget) {
-    alert("이 브라우저에서는 리플레이 영역 녹화를 지원하지 않습니다. 최신 Chrome에서 다시 시도해 주세요.");
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+    alert("이 브라우저에서는 리플레이 녹화를 지원하지 않습니다.");
     return;
   }
   let stream;
   button.disabled = true;
   try {
     const map = root.querySelector(".replay-map");
-    const target = await CropTarget.fromElement(map);
-    stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: "browser", frameRate: 30 }, audio: false, preferCurrentTab: true });
-    const track = stream.getVideoTracks()[0];
-    if (!track.cropTo) throw new Error("영역 녹화를 지원하지 않습니다.");
-    await track.cropTo(target);
+    const image = map.querySelector(".replay-map-content img");
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1080;
+    const ctx = canvas.getContext("2d");
+    stream = canvas.captureStream(30);
+    const render = () => {
+      if (!button.classList.contains("is-recording")) return;
+      const size = map.clientWidth || 1;
+      const scale = 1080 / size;
+      const state = replayStates.get(match.matchId) || {};
+      const zoom = state.zoom || 1;
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      ctx.clearRect(0, 0, size, size);
+      ctx.drawImage(image, size / 2 + (state.panX || 0) - size * zoom / 2, size / 2 + (state.panY || 0) - size * zoom / 2, size * zoom, size * zoom);
+      const pos = (el) => [parseFloat(el.style.left) * size / 100, parseFloat(el.style.top) * size / 100];
+      const safety = map.querySelector('[data-replay-zone="safety"]');
+      if (safety && !safety.hidden) {
+        const [x, y] = pos(safety); ctx.fillStyle = 'rgba(20,90,235,.6)'; ctx.beginPath(); ctx.rect(0, 0, size, size); ctx.arc(x, y, parseFloat(safety.style.width) / 2, 0, Math.PI * 2, true); ctx.fill('evenodd');
+      }
+      for (const type of ['warning', 'red']) {
+        const zone = map.querySelector(`[data-replay-zone="${type}"]`);
+        if (!zone || zone.hidden) continue;
+        const [x, y] = pos(zone); ctx.beginPath(); ctx.arc(x, y, parseFloat(zone.style.width) / 2, 0, Math.PI * 2);
+        if (type === 'warning') { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); } else { ctx.fillStyle = 'rgba(255,35,35,.5)'; ctx.fill(); }
+      }
+      for (const line of map.querySelectorAll('.replay-shot-line')) {
+        ctx.beginPath(); ctx.moveTo(Number(line.getAttribute('x1')) * size / 100, Number(line.getAttribute('y1')) * size / 100); ctx.lineTo(Number(line.getAttribute('x2')) * size / 100, Number(line.getAttribute('y2')) * size / 100); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+      for (const marker of map.querySelectorAll('[data-player-marker]')) {
+        if (marker.hidden) continue;
+        const [x, y] = pos(marker); ctx.beginPath(); ctx.arc(x, y, 10, 0, 2 * Math.PI); ctx.fillStyle = getComputedStyle(marker).backgroundColor; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = '#111'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(marker.classList.contains('is-downed') ? '♥' : marker.firstElementChild.textContent, x, y);
+        const name = marker.querySelector('.replay-player-name')?.textContent || ''; ctx.font = 'bold 9px sans-serif'; const width = ctx.measureText(name).width + 8; ctx.fillStyle = '#111d'; ctx.fillRect(x - width / 2, y + 12, width, 13); ctx.fillStyle = '#fff'; ctx.fillText(name, x, y + 18);
+      }
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = 'bold 12px sans-serif';
+      for (const [selector, x, y] of [['[data-replay-phase-label]', 10, 10], ['[data-replay-alive]', size - 70, 10], ['[data-replay-state-label]', size / 2 - 30, 10]]) { const label = map.querySelector(selector); if (!label || label.hidden) continue; ctx.fillStyle = '#111d'; ctx.fillRect(x, y, ctx.measureText(label.textContent).width + 12, 20); ctx.fillStyle = '#fff'; ctx.fillText(label.textContent, x + 6, y + 4); }
+      let feedY = 40;
+      for (const item of map.querySelectorAll('.replay-killfeed-item')) {
+        const names = item.querySelectorAll('.replay-killfeed-name');
+        const text = `${item.querySelector('.replay-killfeed-status')?.textContent || ''} ${names[0]?.textContent || ''}  ${item.querySelector('.replay-killfeed-icon')?.dataset.weapon || ''}  ${names[1]?.textContent || ''}`;
+        ctx.fillStyle = item.classList.contains('is-teamkill') ? '#651922' : '#111d'; ctx.fillRect(10, feedY, ctx.measureText(text).width + 12, 20); ctx.fillStyle = '#fff'; ctx.fillText(text, 16, feedY + 4); feedY += 23;
+      }
+      requestAnimationFrame(render);
+    };
     const type = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((item) => MediaRecorder.isTypeSupported(item));
     if (!type) throw new Error("WebM 녹화를 지원하지 않습니다.");
     const recorder = new MediaRecorder(stream, { mimeType: type });
@@ -453,14 +493,14 @@ async function startReplayRecording(root, match, button) {
       button.setAttribute("aria-label", "리플레이 녹화 시작");
       button._recorder = null;
     };
-    track.addEventListener("ended", () => { if (recorder.state !== "inactive") recorder.stop(); });
     recorder.start(250);
     button.classList.add("is-recording");
+    render();
     button.setAttribute("aria-label", "녹화 정지 및 다운로드");
     button._recorder = recorder;
   } catch (error) {
     stream?.getTracks().forEach((track) => track.stop());
-    if (error.name !== "NotAllowedError") alert("녹화를 시작하지 못했습니다. 화면 선택에서 현재 탭을 선택해 주세요.");
+    alert("녹화를 시작하지 못했습니다. 지도가 완전히 로드된 뒤 다시 시도해 주세요.");
   } finally {
     button.disabled = false;
   }

@@ -184,6 +184,12 @@ function renderMatchReplay(match) {
       <small class="replay-player-name">${escapeHtml(player.name)}</small>
     </span>
   `).join("");
+  const roster = replay.players.map((player) => `
+    <button class="replay-roster-player" type="button" data-player-roster="${player.markerId}" aria-label="${player.teamId ?? "알 수 없는"}팀 ${escapeHtml(player.name)} 포커싱">
+      <span class="replay-roster-identity"><b>${player.teamId ?? "?"}</b><span>${escapeHtml(player.name)}</span></span>
+      <span class="replay-health-track" aria-hidden="true"><i data-player-health></i></span>
+    </button>
+  `).join("");
 
   return `
     <section class="match-replay" data-replay-id="${escapeHtml(match.matchId)}">
@@ -191,7 +197,9 @@ function renderMatchReplay(match) {
         <div><h3 class="match-title">2D 매치 리플레이</h3><p>팀원 위치와 공격 이벤트를 시간대별로 확인합니다. 확대 후 지도를 끌어 이동할 수 있습니다.</p></div>
         <span class="replay-map-name">${escapeHtml(match.mapName)}</span>
       </div>
-      <div class="replay-map" role="group" tabindex="0" aria-label="${escapeHtml(match.mapName)} 플레이어 위치 지도. 좌클릭하면 휠 확대 모드가 활성화됩니다.">
+      <div class="replay-layout">
+        <div class="replay-player-roster" aria-label="매치 플레이어 목록">${roster}</div>
+        <div class="replay-map" role="group" tabindex="0" aria-label="${escapeHtml(match.mapName)} 플레이어 위치 지도. 좌클릭하면 휠 확대 모드가 활성화됩니다.">
         <div class="replay-map-content">
           <img src="/maps/community-review/${mapFile}.webp" alt="${escapeHtml(match.mapName)} 2D 지도" loading="lazy" draggable="false" />
         </div>
@@ -226,6 +234,7 @@ function renderMatchReplay(match) {
               ${[0.25, 0.5, 1, 2, 4, 8].map((speed) => `<option value="${speed}" ${speed === replaySpeed ? "selected" : ""}>${speed}배</option>`).join("")}
             </select>
           </label>
+        </div>
         </div>
       </div>
     </section>
@@ -357,6 +366,15 @@ function replayLifeState(player, time) {
   return latest;
 }
 
+function replayPlayerHealth(player, time) {
+  let health = 100;
+  for (const sample of player.healthEvents || []) {
+    if (sample.elapsedSeconds > time) break;
+    health = sample.health;
+  }
+  return Math.max(0, Math.min(100, Number(health) || 0));
+}
+
 function setReplayPlaybackButton(button, playing) {
   if (!button) return;
   button.classList.toggle("is-playing", playing);
@@ -373,6 +391,15 @@ function updateReplay(root, match, state) {
   current.textContent = formatElapsed(Math.floor(time));
   const aliveBadge = root.querySelector("[data-replay-alive]");
   if (aliveBadge) aliveBadge.textContent = `생존 ${replay.players.filter((player) => replayLifeState(player, time)?.type !== "death").length}`;
+  for (const player of replay.players) {
+    const rosterRow = root.querySelector(`[data-player-roster="${player.markerId}"]`);
+    if (!rosterRow) continue;
+    const lifeState = replayLifeState(player, time);
+    const health = rosterRow.querySelector("[data-player-health]");
+    if (health) health.style.width = `${lifeState?.type === "downed" || lifeState?.type === "death" ? 100 : replayPlayerHealth(player, time)}%`;
+    rosterRow.classList.toggle("is-downed", lifeState?.type === "downed");
+    rosterRow.classList.toggle("is-dead", lifeState?.type === "death");
+  }
   root.style.setProperty("--replay-zoom", String(state.zoom || 1));
   root.style.setProperty("--replay-pan-x", `${state.panX || 0}px`);
   root.style.setProperty("--replay-pan-y", `${state.panY || 0}px`);
@@ -1284,6 +1311,20 @@ paginationBox.addEventListener("click", (event) => {
 });
 
 document.addEventListener("click", (event) => {
+  const rosterRow = event.target.closest("[data-player-roster]");
+  if (rosterRow) {
+    const root = rosterRow.closest(".match-replay");
+    const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
+    if (!match?.replay || !root) return;
+    const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null, zoom: 2, panX: 0, panY: 0, speed: 1 };
+    state.followPlayerMarker = Number(rosterRow.dataset.playerRoster);
+    state.focusedKillTime = undefined;
+    state.drag = null;
+    replayStates.set(match.matchId, state);
+    updateReplay(root, match, state);
+    return;
+  }
+
   const playerMarker = event.target.closest("[data-player-marker]");
   if (playerMarker) {
     const root = playerMarker.closest(".match-replay");
@@ -1291,6 +1332,8 @@ document.addEventListener("click", (event) => {
     if (!match?.replay || !root) return;
     const state = replayStates.get(match.matchId) || { time: 0, playing: false, frameId: null, lastFrame: null, zoom: 2, panX: 0, panY: 0, speed: 1 };
     state.followPlayerMarker = Number(playerMarker.dataset.playerMarker);
+    state.focusedKillTime = undefined;
+    state.drag = null;
     replayStates.set(match.matchId, state);
     updateReplay(root, match, state);
     return;

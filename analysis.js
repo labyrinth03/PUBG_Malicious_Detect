@@ -102,6 +102,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
           playerId: participant.attributes.stats.playerId,
           name: participant.attributes.stats.name,
           positions: [],
+          healthEvents: [],
           lifeEvents: [],
           phaseEvents: [],
         };
@@ -231,6 +232,9 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
           });
         }
       }
+      if (replayPlayer && elapsedSeconds !== null && event.character?.health !== null && event.character?.health !== undefined && Number.isFinite(Number(event.character.health))) {
+        replayPlayer.healthEvents.push({ elapsedSeconds, health: Math.max(0, Math.min(100, Number(event.character.health))) });
+      }
       continue;
     }
 
@@ -283,6 +287,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
       }
       if (replayPlayer && elapsedSeconds !== null) {
         const location = getValidLocation(event.victim, replayMapSizeCm);
+        replayPlayer.healthEvents.push({ elapsedSeconds, health: 0 });
         replayPlayer.lifeEvents.push({
           type: "death",
           elapsedSeconds,
@@ -312,14 +317,20 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
         weaponCode,
         weapon: DAMAGE_CAUSE_NAMES[weaponCode] || weaponCode || "알 수 없음",
       });
-      if (replayPlayer && elapsedSeconds !== null) replayPlayer.lifeEvents.push({ type: "downed", elapsedSeconds });
+      if (replayPlayer && elapsedSeconds !== null) {
+        replayPlayer.healthEvents.push({ elapsedSeconds, health: 0 });
+        replayPlayer.lifeEvents.push({ type: "downed", elapsedSeconds });
+      }
       continue;
     }
 
     if (replayMapSizeCm && event._T === "LogPlayerRevive") {
       const replayPlayer = replayPlayerForCharacter(event.victim);
       const elapsedSeconds = elapsedSecondsAt(event);
-      if (replayPlayer && elapsedSeconds !== null) replayPlayer.lifeEvents.push({ type: "revived", elapsedSeconds });
+      if (replayPlayer && elapsedSeconds !== null) {
+        replayPlayer.healthEvents.push({ elapsedSeconds, health: 20 });
+        replayPlayer.lifeEvents.push({ type: "revived", elapsedSeconds });
+      }
       continue;
     }
 
@@ -388,6 +399,9 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
           damage: Number(damage.toFixed(1)),
         });
       }
+      if (replayVictim && event.victim?.health !== null && event.victim?.health !== undefined && Number.isFinite(Number(event.victim.health))) {
+        replayVictim.healthEvents.push({ elapsedSeconds: (timestamp - Date.parse(matchCreatedAt)) / 1000, health: Math.max(0, Math.min(100, Number(event.victim.health))) });
+      }
     }
 
     if (attackerNameLower === playerNameLower) {
@@ -443,6 +457,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
 
   for (const replayPlayer of replayPlayers) {
     replayPlayer.positions.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
+    replayPlayer.healthEvents.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
     replayPlayer.lifeEvents.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
     replayPlayer.phaseEvents.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
     delete replayPlayer.playerId;

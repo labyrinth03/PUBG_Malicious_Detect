@@ -912,6 +912,9 @@ nav a:hover {
   text-align:center;
   white-space:nowrap
 }
+.replay-downed-icon { display:none; position:absolute; width:13px; height:13px; fill:#fff; pointer-events:none }
+.replay-player-marker.is-downed>span { display:none }
+.replay-player-marker.is-downed .replay-downed-icon { display:block }
 .replay-player-marker>.replay-player-name {
   position:absolute;
   top:calc(100% + 2px);
@@ -972,10 +975,11 @@ nav a:hover {
 .player-slot-3 { --team-color:#4c9eff; background:var(--team-color) }
 .player-slot-4 { --team-color:#55c989; background:var(--team-color) }
 .replay-enemy-marker { background:var(--team-color,#a65de0) }
-.replay-player-marker.is-downed { animation:replay-downed-pulse .65s ease-in-out infinite alternate }
+.replay-player-marker.is-downed { animation:none }
+.replay-player-marker.downed-hit-pulse { animation:replay-downed-pulse .9s ease-out 1 }
 @keyframes replay-downed-pulse {
-  from { background:var(--team-color); box-shadow:0 0 0 1px #ffffffb0,0 0 7px #1119 }
-  to { background:#a60000; border-color:#ff2525; box-shadow:0 0 0 5px #e00000c9,0 0 14px #f00 }
+  0%,100% { background:var(--team-color); box-shadow:0 2px 8px #0008 }
+  35%,60% { background:#a60000; border-color:#ff2525; box-shadow:0 0 0 5px #e00000c9,0 0 14px #f00 }
 }
 .replay-player-marker.pulse-friendly { animation:replay-friendly-pulse .9s ease-out }
 .replay-player-marker.pulse-enemy { animation:replay-enemy-pulse .9s ease-out }

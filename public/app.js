@@ -162,6 +162,7 @@ function renderMatchReplay(match) {
   const markers = replay.players.map((player) => `
     <span class="replay-player-marker ${player.isFriendly ? `player-slot-${player.slot}` : "replay-enemy-marker"}" data-player-marker="${player.markerId}" ${player.isFriendly ? "" : `style="--team-color:${getEnemyTeamColor(player.teamId)}"`} aria-label="${player.teamId ?? "알 수 없는"}팀 ${escapeHtml(player.name)}">
       <span>${player.teamId ?? "?"}</span>
+      <svg class="replay-downed-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="5" r="2.2"/><path d="M7.4 7.1 12 8.2l2.4 2.1 3.3.2v2h-4l-2.1-1.2-2.5.8 2.4 2.5-1.4 1.4-3.5-3.3-2.7 1.1-1.2 2.4H2.5l1.2-3.5 4.1-2 1.1-1.3-2.7-.7-1.7 1.2H2.2v-2h2l2.5-1.8z"/></svg>
       <i class="replay-movement-indicator" aria-hidden="true">
         <svg class="movement-plane" viewBox="0 0 20 16"><path d="m1 9 7-2 2-6 2-.5.3 6.1 6.7 1.2v1.5l-6.8.4-.9 5.1-1.5.2-.8-4.8-6.1.4z"/></svg>
         <svg class="movement-car" viewBox="0 0 20 14"><path d="M3 5.2 4.5 2h11l1.5 3.2 2 1.2v5.1h-2.1a2 2 0 0 1-3.8 0H7a2 2 0 0 1-3.8 0H1V6.4l2-1.2ZM5.3 4.5h9.4l-.8-1.3H6.1l-.8 1.3Z"/><circle cx="5.1" cy="10" r="1"/><circle cx="14.9" cy="10" r="1"/></svg>
@@ -492,6 +493,7 @@ function updateReplay(root, match, state) {
       continue;
     }
     const isDowned = lifeState?.type === "downed";
+    const isDownedPulse = isDowned && time >= lifeState.elapsedSeconds && time - lifeState.elapsedSeconds <= 0.9;
     const location = interpolateReplayPosition(player.positions, time);
     if (!location) {
       marker.hidden = true;
@@ -524,6 +526,7 @@ function updateReplay(root, match, state) {
           : ["vehicle", "motorcycle", "boat", "armored", "truck", "train", "quad", "snowmobile", "sportscar", "suv", "buggy", "bicycle", "tuk"].includes(movementType) ? location.vehicleName || "이동수단 탑승 중"
         : movementType === "parachute" ? "낙하산 강하 중" : player.name;
     marker.classList.toggle("is-downed", isDowned);
+    marker.classList.toggle("downed-hit-pulse", isDownedPulse);
     marker.classList.toggle("pulse-friendly", !isDowned && player.isFriendly && pulseBySlot.get(player.slot) === "friendly");
     marker.classList.toggle("pulse-enemy", !isDowned && player.isFriendly && pulseBySlot.get(player.slot) === "enemy");
   }

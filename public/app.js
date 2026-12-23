@@ -318,6 +318,36 @@ function interpolateReplayPosition(positions, time) {
   return before;
 }
 
+function replayAircraftPosition(replay, time) {
+  const positions = replay.aircraftPositions || [];
+  if (!positions.length) return null;
+  // Telemetry may record the same plane position for several teammates at nearly
+  // the same instant. Keep a single chronological flight path for all riders.
+  const ordered = [...positions].sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
+  const samples = [];
+  for (const position of ordered) {
+    const previous = samples.at(-1);
+    if (previous && Math.abs(previous.elapsedSeconds - position.elapsedSeconds) < 0.35) {
+      previous.x = (previous.x + position.x) / 2;
+      previous.y = (previous.y + position.y) / 2;
+      previous.z = Number.isFinite(previous.z) && Number.isFinite(position.z) ? (previous.z + position.z) / 2 : previous.z ?? position.z;
+    } else samples.push({ ...position });
+  }
+  return interpolateReplayPosition(samples, time);
+}
+
+function replayPlayerPlaneExitTime(player) {
+  const aircraftTypes = ["BP_Aircraft_C", "BP_Aircraft", "Aircraft", "Plane"];
+  const positions = player.positions || [];
+  let lastAircraftIndex = -1;
+  positions.forEach((position, index) => {
+    if (aircraftTypes.some((aircraftType) => String(position.vehicleId || "").includes(aircraftType))) lastAircraftIndex = index;
+  });
+  return lastAircraftIndex >= 0 && positions[lastAircraftIndex + 1]
+    ? positions[lastAircraftIndex + 1].elapsedSeconds
+    : null;
+}
+
 function replayLifeState(player, time) {
   let latest = null;
   for (const lifeEvent of player.lifeEvents || []) {
@@ -353,7 +383,10 @@ function updateReplay(root, match, state) {
   const mapHeight = map.clientHeight || 1;
   const zoom = state.zoom || 1;
   const followedPlayer = replay.players.find((player) => player.markerId === state.followPlayerMarker);
-  const followedLocation = followedPlayer && interpolateReplayPosition(followedPlayer.positions, time);
+  const followedExitTime = followedPlayer && replayPlayerPlaneExitTime(followedPlayer);
+  const followedLocation = followedPlayer && Number.isFinite(followedExitTime) && time < followedExitTime
+    ? replayAircraftPosition(replay, time) || interpolateReplayPosition(followedPlayer.positions, time)
+    : followedPlayer && interpolateReplayPosition(followedPlayer.positions, time);
   if (followedLocation && !state.drag) {
     const maxPanX = mapWidth * (zoom - 1) / 2;
     const maxPanY = mapHeight * (zoom - 1) / 2;
@@ -506,7 +539,10 @@ function updateReplay(root, match, state) {
     }
     const isDowned = lifeState?.type === "downed";
     const isDownedPulse = isDowned && time >= lifeState.elapsedSeconds && time - lifeState.elapsedSeconds <= 0.9;
-    const location = interpolateReplayPosition(player.positions, time);
+    const planeExitTime = replayPlayerPlaneExitTime(player);
+    const location = Number.isFinite(planeExitTime) && time < planeExitTime
+      ? replayAircraftPosition(replay, time) || interpolateReplayPosition(player.positions, time)
+      : interpolateReplayPosition(player.positions, time);
     if (!location) {
       marker.hidden = true;
       continue;
@@ -514,7 +550,9 @@ function updateReplay(root, match, state) {
     marker.hidden = false;
     marker.style.left = `${mapXPercent(location.x)}%`;
     marker.style.top = `${mapYPercent(location.y)}%`;
-    const movementType = replayMovementType(player, time, replay, location);
+    const movementType = Number.isFinite(planeExitTime) && time < planeExitTime
+      ? "aircraft"
+      : replayMovementType(player, time, replay, location);
     marker.classList.toggle("is-aircraft", movementType === "aircraft");
     marker.classList.toggle("is-glider", movementType === "glider");
     marker.classList.toggle("is-in-vehicle", ["vehicle", "motorcycle", "boat", "armored", "truck", "train", "quad", "snowmobile", "sportscar", "suv", "buggy", "bicycle", "tuk"].includes(movementType));

@@ -456,7 +456,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   const friendlyReplayPlayers = replayPlayers.filter((player) => player.isFriendly);
   const aircraftPositions = friendlyReplayPlayers.flatMap((player) => player.positions
     .filter((position) => aircraftTypes.some((aircraftType) => String(position.vehicleId || "").includes(aircraftType)))
-    .map((position) => position.elapsedSeconds));
+    .map((position) => ({ ...position, playerMarkerId: player.markerId })));
   const planeExitCandidates = friendlyReplayPlayers.flatMap((player) => {
     const lastAircraftIndex = player.positions.reduce((lastIndex, position, index) =>
       aircraftTypes.some((aircraftType) => String(position.vehicleId || "").includes(aircraftType)) ? index : lastIndex, -1);
@@ -465,7 +465,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
       : [];
   });
   const planeExitTime = planeExitCandidates.length ? Math.min(...planeExitCandidates) : null;
-  const planeTime = aircraftPositions.length ? Math.min(...aircraftPositions) : null;
+  const planeTime = aircraftPositions.length ? Math.min(...aircraftPositions.map((position) => position.elapsedSeconds)) : null;
   const lobbyTime = replayPhases.find((phase) => phase.type === "lobby")?.elapsedSeconds ?? (Number.isFinite(firstPositionTime) ? firstPositionTime : 0);
   const latestLandingTime = Math.max(...friendlyReplayPlayers.flatMap((player) => player.phaseEvents.map((phase) => phase.elapsedSeconds)), 0);
 
@@ -501,6 +501,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
             landing: latestLandingTime || null,
             changes: replayPhases,
           },
+          aircraftPositions: aircraftPositions.map(({ playerMarkerId, ...position }) => ({ ...position, playerMarkerId })),
         }
       : null,
     matchType: modeText(matchData.data.attributes.matchType),

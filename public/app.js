@@ -184,8 +184,8 @@ function renderMatchReplay(match) {
       <small class="replay-player-name">${escapeHtml(player.name)}</small>
     </span>
   `).join("");
-  const roster = replay.players.map((player) => `
-    <button class="replay-roster-player" type="button" data-player-roster="${player.markerId}" aria-label="${player.teamId ?? "알 수 없는"}팀 ${escapeHtml(player.name)} 포커싱">
+  const roster = replay.players.map((player, index) => `
+    <button class="replay-roster-player ${index === 0 || replay.players[index - 1].teamId !== player.teamId ? "is-team-start" : ""}" type="button" data-player-roster="${player.markerId}" style="--roster-team-color:${player.isFriendly ? ["#f4c544", "#f58635", "#4c9eff", "#55c989"][player.slot - 1] : getEnemyTeamColor(player.teamId)}" aria-label="${player.teamId ?? "알 수 없는"}팀 ${escapeHtml(player.name)} 포커싱">
       <span class="replay-roster-identity"><b>${player.teamId ?? "?"}</b><span>${escapeHtml(player.name)}</span></span>
       <span class="replay-health-track" aria-hidden="true"><i data-player-health></i></span>
     </button>

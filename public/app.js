@@ -28,6 +28,7 @@ const sniperResultSubmitButton = sniperResultForm.querySelector("button");
 const searchTabs = [...document.querySelectorAll("[data-search-tab]")];
 const pageSize = 10;
 const replayStates = new Map();
+const replayRosterObservers = new WeakMap();
 const replayMapFiles = {
   Baltic_Main: "Erangel",
   Erangel_Main: "Erangel",
@@ -418,6 +419,23 @@ function setReplayPlaybackButton(button, playing) {
 function updateReplay(root, match, state) {
   const replay = match.replay;
   const time = state.time;
+  const replayMap = root.querySelector(".replay-map");
+  const playerRoster = root.querySelector(".replay-player-roster");
+  if (replayMap && playerRoster) {
+    const syncRosterHeight = () => {
+      const mapHeight = replayMap.getBoundingClientRect().height;
+      if (mapHeight > 0) {
+        playerRoster.style.height = `${mapHeight}px`;
+        playerRoster.style.maxHeight = `${mapHeight}px`;
+      }
+    };
+    syncRosterHeight();
+    if (!replayRosterObservers.has(root) && typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(syncRosterHeight);
+      observer.observe(replayMap);
+      replayRosterObservers.set(root, observer);
+    }
+  }
   const seek = root.querySelector("[data-replay-seek]");
   const current = root.querySelector("[data-replay-current]");
   if (!seek || !current) return;

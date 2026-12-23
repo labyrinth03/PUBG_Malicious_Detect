@@ -23,7 +23,7 @@ export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch
   const matchCache = new Map();
   const telemetryRequests = new Map();
   const analysisCache = new Map();
-  const ALLOWED_SHARDS = new Set(["steam", "kakao"]);
+  const ALLOWED_SHARDS = new Set(["steam", "kakao", "psn", "xbox", "stadia"]);
 
   app.use(express.static(path.join(__dirname, "public")));
 
@@ -42,6 +42,10 @@ export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch
   function normalizeShard(value) {
     const shard = String(value || "steam").toLowerCase();
     return ALLOWED_SHARDS.has(shard) ? shard : "steam";
+  }
+
+  function matchShardForPlayerShard(shard) {
+    return shard === "psn" || shard === "xbox" ? "console" : shard;
   }
 
   function modeText(matchType) {
@@ -78,7 +82,7 @@ export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch
     }
 
     const outcomes = await mapWithConcurrency(matchIds, 12, async (id) => {
-      const match = await fetchMatch(shard, id);
+      const match = await fetchMatch(matchShardForPlayerShard(shard), id);
       const timestamp = Date.parse(match?.data?.attributes?.createdAt);
       if (!Number.isFinite(timestamp)) throw new Error("매치 시간 누락");
       return timestamp;
@@ -189,7 +193,7 @@ export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch
   }
 
   async function analyzeMatchUncached(shard, matchId, playerId, playerName, options) {
-    return analyzeMatchData(await fetchMatch(shard, matchId), matchId, playerId, playerName, fetchTelemetry, options);
+    return analyzeMatchData(await fetchMatch(matchShardForPlayerShard(shard), matchId), matchId, playerId, playerName, fetchTelemetry, options);
   }
 
   app.get("/api/teamkills/:playerName", async (req, res) => {
@@ -267,7 +271,7 @@ export function createApp({ apiKey = process.env.PUBG_API_KEY, fetchImpl = fetch
       ]);
 
       const commonOutcomes = await mapWithConcurrency(commonMatchIds, 12, async (matchId) => {
-        const matchData = await fetchMatch(shard, matchId);
+        const matchData = await fetchMatch(matchShardForPlayerShard(shard), matchId);
         if (!matchData?.data?.attributes || !Array.isArray(matchData?.included)) throw new Error("매치 데이터 누락");
 
         const playerParticipant = findParticipantByPlayerId(matchData, player.id);

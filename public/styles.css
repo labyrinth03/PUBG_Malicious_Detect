@@ -2144,8 +2144,8 @@ body { background:var(--bg); color:var(--text); font-family:"Pretendard","Segoe 
 .result-toolbar .eyebrow { margin:0 0 4px; color:#7d5b08; font-size:11px; }
 .result-toolbar h1 { margin:0; color:var(--text); font-size:24px; letter-spacing:-.025em; }
 .result-search-panel,.results-view>.search-panel { margin:0; padding:16px; border:1px solid var(--line); border-radius:8px; background:#fff; box-shadow:none; }
-.result-search-panel .search-form { display:grid; grid-template-columns:220px minmax(0,1fr); gap:8px 16px; align-items:end; max-width:none; }
-.result-search-panel .shard-options { grid-row:1 / span 2; width:220px; margin:0; }
+.result-search-panel .search-form { display:grid; grid-template-columns:450px minmax(0,1fr); gap:8px 16px; align-items:end; max-width:none; }
+.result-search-panel .shard-options { grid-row:1 / span 2; width:450px; margin:0; }
 .result-search-panel .shard-options label { display:inline-flex; min-width:76px; flex:none; justify-content:center; padding:0 12px; white-space:nowrap; }
 .result-search-panel .shard-options legend,.result-search-panel .search-form>label { margin-top:0; color:#39413d; font-size:13px; font-weight:650; line-height:1.2; }
 .result-search-panel .shard-options legend { margin-bottom:8px; }

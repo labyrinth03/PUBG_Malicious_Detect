@@ -27,9 +27,12 @@
         <section class="search-panel" id="damage-search">
           <div class="search-panel-title"><h2>아군 피해 조회</h2><p class="tool-description">매치별 피해 기록과 발생 시점을 확인합니다.</p></div>
           <fieldset class="shard-options">
-            <legend>서버</legend>
+            <legend>플랫폼</legend>
             <label><input type="radio" name="shard" value="steam" form="searchForm" checked /> Steam</label>
             <label><input type="radio" name="shard" value="kakao" form="searchForm" /> Kakao</label>
+            <label><input type="radio" name="shard" value="psn" form="searchForm" /> PSN</label>
+            <label><input type="radio" name="shard" value="xbox" form="searchForm" /> Xbox</label>
+            <label><input type="radio" name="shard" value="stadia" form="searchForm" /> Stadia</label>
           </fieldset>
           <form id="searchForm" class="search-form">
             <label for="playerName">플레이어 닉네임</label>
@@ -45,9 +48,12 @@
         <section class="search-panel sniper-panel" id="sniper-search">
           <div class="search-panel-title"><h2>반복 매치 조회</h2><p class="tool-description">두 플레이어가 함께 참가한 매치를 비교합니다.</p></div>
           <fieldset class="shard-options">
-            <legend>서버</legend>
+            <legend>플랫폼</legend>
             <label><input type="radio" name="shard" value="steam" form="sniperForm" checked /> Steam</label>
             <label><input type="radio" name="shard" value="kakao" form="sniperForm" /> Kakao</label>
+            <label><input type="radio" name="shard" value="psn" form="sniperForm" /> PSN</label>
+            <label><input type="radio" name="shard" value="xbox" form="sniperForm" /> Xbox</label>
+            <label><input type="radio" name="shard" value="stadia" form="sniperForm" /> Stadia</label>
           </fieldset>
           <form id="sniperForm" class="search-form">
             <div class="sniper-fields">
@@ -88,9 +94,12 @@
         <section class="result-search-panel">
           <form id="resultSearchForm" class="search-form">
             <fieldset class="shard-options">
-              <legend>서버</legend>
+              <legend>플랫폼</legend>
               <label><input type="radio" name="shard" value="steam" checked /> Steam</label>
               <label><input type="radio" name="shard" value="kakao" /> Kakao</label>
+              <label><input type="radio" name="shard" value="psn" /> PSN</label>
+              <label><input type="radio" name="shard" value="xbox" /> Xbox</label>
+              <label><input type="radio" name="shard" value="stadia" /> Stadia</label>
             </fieldset>
             <label for="resultPlayerName">플레이어 닉네임</label>
             <div class="search-row">
@@ -118,9 +127,12 @@
             <h1>저격 의심 조회</h1>
           </div>
           <fieldset class="shard-options">
-            <legend>서버</legend>
+            <legend>플랫폼</legend>
             <label><input type="radio" name="shard" value="steam" form="sniperResultForm" checked /> Steam</label>
             <label><input type="radio" name="shard" value="kakao" form="sniperResultForm" /> Kakao</label>
+            <label><input type="radio" name="shard" value="psn" form="sniperResultForm" /> PSN</label>
+            <label><input type="radio" name="shard" value="xbox" form="sniperResultForm" /> Xbox</label>
+            <label><input type="radio" name="shard" value="stadia" form="sniperResultForm" /> Stadia</label>
           </fieldset>
           <form id="sniperResultForm" class="search-form">
             <div class="sniper-fields sniper-result-fields">

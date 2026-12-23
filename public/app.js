@@ -249,6 +249,7 @@ function renderMatchReplay(match) {
           </label>
         </div>
         <div class="replay-controls">
+          <button class="replay-record" type="button" data-replay-record aria-label="리플레이 녹화 시작"><i></i></button>
           <button class="replay-play" type="button" data-replay-play aria-label="리플레이 재생">
             <svg class="replay-play-icon replay-icon-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 3.2a1 1 0 0 1 1.5-.86l9.3 6.8a1.05 1.05 0 0 1 0 1.72L7 17.66a1 1 0 0 1-1.5-.86z"/></svg>
             <svg class="replay-play-icon replay-icon-pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4.5v14H4zm7.5 0H16v14h-4.5z"/></svg>
@@ -414,6 +415,55 @@ function setReplayPlaybackButton(button, playing) {
   if (!button) return;
   button.classList.toggle("is-playing", playing);
   button.setAttribute("aria-label", playing ? "리플레이 일시정지" : "리플레이 재생");
+}
+
+function downloadReplayRecording(blob, matchId) {
+  if (!blob?.size) return;
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `pubg-sus-replay-${String(matchId).slice(-8)}.webm`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function startReplayRecording(root, match, button) {
+  if (!navigator.mediaDevices?.getDisplayMedia || !window.MediaRecorder || !window.CropTarget) {
+    alert("이 브라우저에서는 리플레이 영역 녹화를 지원하지 않습니다. 최신 Chrome에서 다시 시도해 주세요.");
+    return;
+  }
+  let stream;
+  button.disabled = true;
+  try {
+    const map = root.querySelector(".replay-map");
+    const target = await CropTarget.fromElement(map);
+    stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: "browser", frameRate: 30 }, audio: false, preferCurrentTab: true });
+    const track = stream.getVideoTracks()[0];
+    if (!track.cropTo) throw new Error("영역 녹화를 지원하지 않습니다.");
+    await track.cropTo(target);
+    const type = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((item) => MediaRecorder.isTypeSupported(item));
+    if (!type) throw new Error("WebM 녹화를 지원하지 않습니다.");
+    const recorder = new MediaRecorder(stream, { mimeType: type });
+    const chunks = [];
+    recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+    recorder.onstop = () => {
+      downloadReplayRecording(new Blob(chunks, { type: recorder.mimeType }), match.matchId);
+      stream.getTracks().forEach((item) => item.stop());
+      button.classList.remove("is-recording");
+      button.setAttribute("aria-label", "리플레이 녹화 시작");
+      button._recorder = null;
+    };
+    track.addEventListener("ended", () => { if (recorder.state !== "inactive") recorder.stop(); });
+    recorder.start(250);
+    button.classList.add("is-recording");
+    button.setAttribute("aria-label", "녹화 정지 및 다운로드");
+    button._recorder = recorder;
+  } catch (error) {
+    stream?.getTracks().forEach((track) => track.stop());
+    if (error.name !== "NotAllowedError") alert("녹화를 시작하지 못했습니다. 화면 선택에서 현재 탭을 선택해 주세요.");
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function updateReplay(root, match, state) {
@@ -922,6 +972,8 @@ function renderSniperResults(data) {
 }
 
 function stopReplayAnimation(matchId) {
+  const recordButton = [...document.querySelectorAll("[data-replay-id]")].find((root) => root.dataset.replayId === matchId)?.querySelector("[data-replay-record]");
+  if (recordButton?._recorder?.state === "recording") recordButton._recorder.stop();
   const state = replayStates.get(matchId);
   if (state?.frameId) cancelAnimationFrame(state.frameId);
   if (state) {
@@ -1392,6 +1444,14 @@ paginationBox.addEventListener("click", (event) => {
 });
 
 document.addEventListener("click", (event) => {
+  const recordButton = event.target.closest("[data-replay-record]");
+  if (recordButton) {
+    const root = recordButton.closest(".match-replay");
+    const match = currentMatches.find((item) => item.matchId === root?.dataset.replayId);
+    if (recordButton._recorder?.state === "recording") recordButton._recorder.stop();
+    else if (match?.replay && root) startReplayRecording(root, match, recordButton);
+    return;
+  }
   const rosterContainer = event.target.closest(".replay-player-roster");
   if (rosterContainer?.dataset.suppressClick === "true") {
     delete rosterContainer.dataset.suppressClick;

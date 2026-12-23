@@ -1183,6 +1183,10 @@ nav a:hover {
   cursor:pointer
 }
 .replay-play-icon { position:absolute; top:50%; left:50%; display:block; width:17px; height:17px; transform:translate(-50%,-50%); fill:currentColor; pointer-events:none }
+.replay-record { display:grid; place-items:center; flex:0 0 34px; width:34px; height:34px; padding:0; border:1px solid #794044; border-radius:10px; background:#2a1b20; cursor:pointer }
+.replay-record i { display:block; width:14px; height:14px; border-radius:50%; background:#f14545 }
+.replay-record.is-recording i { width:13px; height:13px; border-radius:2px }
+.replay-record:disabled { opacity:.5; cursor:wait }
 .replay-icon-pause { display:none }
 .replay-play.is-playing .replay-icon-play { display:none }
 .replay-play.is-playing .replay-icon-pause { display:block }

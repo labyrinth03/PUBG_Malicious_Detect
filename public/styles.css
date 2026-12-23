@@ -2209,21 +2209,27 @@ body { background:var(--bg); color:var(--text); font-family:"Pretendard","Segoe 
 .replay-map { width:min(100%,760px); aspect-ratio:1; border-color:var(--line); border-radius:8px; }
 .replay-layout {
   display:grid;
-  grid-template-columns:minmax(230px, 0.52fr) minmax(0, 1.48fr);
+  grid-template-columns:minmax(360px, 0.78fr) minmax(0, 1.42fr);
   align-items:start;
   gap:12px
 }
 .replay-player-roster {
-  display:flex;
-  flex-direction:column;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-content:start;
   gap:7px;
   max-height:760px;
   overflow:auto;
   padding:8px;
   border:1px solid var(--line);
   border-radius:7px;
-  background:var(--panel)
+  background:var(--panel);
+  touch-action:pan-y;
+  user-select:none;
+  -webkit-user-select:none;
+  cursor:grab
 }
+.replay-player-roster.is-dragging { cursor:grabbing; scroll-behavior:auto }
 .replay-team-card {
   display:grid;
   grid-template-columns:32px minmax(0,1fr);
@@ -2323,4 +2329,9 @@ body { background:var(--bg); color:var(--text); font-family:"Pretendard","Segoe 
   .replay-map { order:1; }
   .sniper-match-heading { grid-template-columns:minmax(0,1fr) auto; }
   .sniper-match-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:900px) {
+  .replay-layout { grid-template-columns:1fr; }
+  .replay-player-roster { order:2; max-height:360px; }
+  .replay-map { order:1; }
 }

@@ -1333,6 +1333,12 @@ paginationBox.addEventListener("click", (event) => {
 });
 
 document.addEventListener("click", (event) => {
+  const rosterContainer = event.target.closest(".replay-player-roster");
+  if (rosterContainer?.dataset.suppressClick === "true") {
+    delete rosterContainer.dataset.suppressClick;
+    event.preventDefault();
+    return;
+  }
   const rosterRow = event.target.closest("[data-player-roster]");
   if (rosterRow) {
     const root = rosterRow.closest(".match-replay");
@@ -1610,7 +1616,16 @@ document.addEventListener("wheel", (event) => {
   updateReplay(root, match, state);
 }, { passive: false });
 
+let activeRosterDrag = null;
+
 document.addEventListener("pointerdown", (event) => {
+  const roster = event.target.closest(".replay-player-roster");
+  if (roster && event.button === 0) {
+    activeRosterDrag = { roster, pointerId: event.pointerId, startY: event.clientY, scrollTop: roster.scrollTop, moved: false };
+    roster.setPointerCapture(event.pointerId);
+    return;
+  }
+
   const map = event.target.closest(".replay-map");
   if (!map || event.target.closest(".replay-zoom-controls,.replay-controls,.replay-phase-badge,.replay-killfeed,[data-player-marker]")) return;
   const root = map.closest(".match-replay");
@@ -1629,6 +1644,18 @@ document.addEventListener("dragstart", (event) => {
 }, true);
 
 document.addEventListener("pointermove", (event) => {
+  if (activeRosterDrag?.pointerId === event.pointerId) {
+    const drag = activeRosterDrag;
+    const deltaY = event.clientY - drag.startY;
+    if (Math.abs(deltaY) > 3) {
+      drag.moved = true;
+      drag.roster.classList.add("is-dragging");
+      drag.roster.scrollTop = drag.scrollTop - deltaY;
+      event.preventDefault();
+    }
+    return;
+  }
+
   const map = event.target.closest(".replay-map");
   if (!map) return;
   const root = map.closest(".match-replay");
@@ -1642,6 +1669,20 @@ document.addEventListener("pointermove", (event) => {
   state.panY = Math.max(-limitY, Math.min(limitY, state.drag.panY + event.clientY - state.drag.y));
   updateReplay(root, match, state);
 });
+
+function stopRosterDrag(event) {
+  if (activeRosterDrag?.pointerId !== event.pointerId) return;
+  const { roster, moved } = activeRosterDrag;
+  activeRosterDrag = null;
+  roster.classList.remove("is-dragging");
+  if (moved) {
+    roster.dataset.suppressClick = "true";
+    requestAnimationFrame(() => delete roster.dataset.suppressClick);
+  }
+}
+
+document.addEventListener("pointerup", stopRosterDrag);
+document.addEventListener("pointercancel", stopRosterDrag);
 
 function stopReplayMapPan(event) {
   const map = event.target.closest(".replay-map");

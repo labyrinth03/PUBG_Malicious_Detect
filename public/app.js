@@ -202,6 +202,7 @@ function renderMatchReplay(match) {
         </div>
         <div class="replay-markers">${markers}</div>
         <div class="replay-phase-badge" data-replay-phase-label>자기장 정보 없음</div>
+        <div class="replay-status-badge" data-replay-state-label hidden></div>
         <div class="replay-killfeed" data-replay-killfeed aria-label="킬 로그"></div>
         <div class="replay-controls">
           <button class="replay-play" type="button" data-replay-play aria-label="리플레이 재생">▶</button>
@@ -359,6 +360,32 @@ function updateReplay(root, match, state) {
   }
   const phaseLabel = root.querySelector("[data-replay-phase-label]");
   if (phaseLabel) {
+    let currentPhase = null;
+    let phaseStartedAt = 0;
+    for (const change of replay.phases?.changes || []) {
+      if (change.elapsedSeconds > time) break;
+      if (!Number.isFinite(change.phase)) continue;
+      currentPhase = change.phase;
+      phaseStartedAt = change.elapsedSeconds;
+    }
+    // PUBG custom options use zero-based phaseNum; LogPhaseChange starts at phase 1.
+    const phaseIndex = Math.max(0, Number(currentPhase) - 1);
+    const phaseOptions = replay.zonePhaseOptions?.find((option) => Number(option.phaseNum ?? option.phase) === Number(currentPhase) - 1)
+      || replay.zonePhaseOptions?.find((option) => Number(option.phaseNum ?? option.phase) === Number(currentPhase))
+      || replay.zonePhaseOptions?.[phaseIndex];
+    if (currentPhase !== null && phaseOptions) {
+      const elapsedInPhase = Math.max(0, time - phaseStartedAt);
+      const warningDuration = Math.max(0, Number(phaseOptions.warningDuration ?? phaseOptions.startDelay) || 0);
+      const releaseDuration = Math.max(0, Number(phaseOptions.releaseDuration) || 0);
+      phaseLabel.textContent = elapsedInPhase < warningDuration
+        ? `페이즈 ${currentPhase} | 대기 ${formatZoneDuration(warningDuration - elapsedInPhase)}`
+        : `페이즈 ${currentPhase} | 축소 ${formatZoneDuration(Math.max(0, releaseDuration - (elapsedInPhase - warningDuration)))}`;
+    } else phaseLabel.textContent = currentPhase !== null
+      ? `페이즈 ${currentPhase} | 시간 정보 없음`
+      : zoneSample ? "자기장 위치" : "자기장 정보 없음";
+  }
+  const stateLabel = root.querySelector("[data-replay-state-label]");
+  if (stateLabel) {
     const phases = replay.phases || {};
     const landedAt = Number.isFinite(phases.landing) ? phases.landing : null;
     let currentState = "";
@@ -369,8 +396,8 @@ function updateReplay(root, match, state) {
     } else if (!Number.isFinite(phases.plane) || time < phases.plane) {
       currentState = "대기실";
     }
-    phaseLabel.textContent = currentState;
-    phaseLabel.hidden = !currentState;
+    stateLabel.textContent = currentState;
+    stateLabel.hidden = !currentState;
   }
 
   const killfeed = root.querySelector("[data-replay-killfeed]");

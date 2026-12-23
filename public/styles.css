@@ -992,7 +992,7 @@ nav a:hover {
   z-index:4;
   gap:5px
 }
-.replay-phase-badge {
+.replay-phase-badge,.replay-status-badge {
   position:absolute;
   z-index:3;
   padding:5px 9px;
@@ -1004,6 +1004,7 @@ nav a:hover {
   pointer-events:none
 }
 .replay-phase-badge { top:10px; left:10px }
+.replay-status-badge { top:10px; left:50%; transform:translateX(-50%); white-space:nowrap; font-weight:700 }
 .replay-killfeed {
   position:absolute;
   top:43px;

@@ -162,7 +162,7 @@ function renderMatchReplay(match) {
   const markers = replay.players.map((player) => `
     <span class="replay-player-marker ${player.isFriendly ? `player-slot-${player.slot}` : "replay-enemy-marker"}" data-player-marker="${player.markerId}" ${player.isFriendly ? "" : `style="--team-color:${getEnemyTeamColor(player.teamId)}"`} aria-label="${player.teamId ?? "알 수 없는"}팀 ${escapeHtml(player.name)}">
       <span>${player.teamId ?? "?"}</span>
-      <svg class="replay-downed-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="5" r="2.2"/><path d="M7.4 7.1 12 8.2l2.4 2.1 3.3.2v2h-4l-2.1-1.2-2.5.8 2.4 2.5-1.4 1.4-3.5-3.3-2.7 1.1-1.2 2.4H2.5l1.2-3.5 4.1-2 1.1-1.3-2.7-.7-1.7 1.2H2.2v-2h2l2.5-1.8z"/></svg>
+      <svg class="replay-downed-icon" viewBox="0 0 24 16" aria-hidden="true"><path d="M1 8h5l2-5 3 10 3-7 2 3h7"/></svg>
       <i class="replay-movement-indicator" aria-hidden="true">
         <svg class="movement-plane" viewBox="0 0 20 16"><path d="m1 9 7-2 2-6 2-.5.3 6.1 6.7 1.2v1.5l-6.8.4-.9 5.1-1.5.2-.8-4.8-6.1.4z"/></svg>
         <svg class="movement-car" viewBox="0 0 20 14"><path d="M3 5.2 4.5 2h11l1.5 3.2 2 1.2v5.1h-2.1a2 2 0 0 1-3.8 0H7a2 2 0 0 1-3.8 0H1V6.4l2-1.2ZM5.3 4.5h9.4l-.8-1.3H6.1l-.8 1.3Z"/><circle cx="5.1" cy="10" r="1"/><circle cx="14.9" cy="10" r="1"/></svg>
@@ -205,9 +205,13 @@ function renderMatchReplay(match) {
         <div class="replay-markers">${markers}</div>
         <div class="replay-phase-badge" data-replay-phase-label>자기장 정보 없음</div>
         <div class="replay-status-badge" data-replay-state-label hidden></div>
+        <div class="replay-alive-badge" data-replay-alive>생존 0</div>
         <div class="replay-killfeed" data-replay-killfeed aria-label="킬 로그"></div>
         <div class="replay-controls">
-          <button class="replay-play" type="button" data-replay-play aria-label="리플레이 재생">▶</button>
+          <button class="replay-play" type="button" data-replay-play aria-label="리플레이 재생">
+            <svg class="replay-play-icon replay-icon-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 3.2a1 1 0 0 1 1.5-.86l9.3 6.8a1.05 1.05 0 0 1 0 1.72L7 17.66a1 1 0 0 1-1.5-.86z"/></svg>
+            <svg class="replay-play-icon replay-icon-pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4.5v14H4zm7.5 0H16v14h-4.5z"/></svg>
+          </button>
           <span class="replay-time" data-replay-current>0분 0초</span>
           <input class="replay-seek" type="range" min="0" max="${duration}" step="0.2" value="0" data-replay-seek aria-label="리플레이 시간" />
           <span class="replay-time">${formatElapsed(duration)}</span>
@@ -323,6 +327,12 @@ function replayLifeState(player, time) {
   return latest;
 }
 
+function setReplayPlaybackButton(button, playing) {
+  if (!button) return;
+  button.classList.toggle("is-playing", playing);
+  button.setAttribute("aria-label", playing ? "리플레이 일시정지" : "리플레이 재생");
+}
+
 function updateReplay(root, match, state) {
   const replay = match.replay;
   const time = state.time;
@@ -331,6 +341,8 @@ function updateReplay(root, match, state) {
   if (!seek || !current) return;
   seek.value = String(time);
   current.textContent = formatElapsed(Math.floor(time));
+  const aliveBadge = root.querySelector("[data-replay-alive]");
+  if (aliveBadge) aliveBadge.textContent = `생존 ${replay.players.filter((player) => replayLifeState(player, time)?.type !== "death").length}`;
   root.style.setProperty("--replay-zoom", String(state.zoom || 1));
   root.style.setProperty("--replay-pan-x", `${state.panX || 0}px`);
   root.style.setProperty("--replay-pan-y", `${state.panY || 0}px`);
@@ -561,7 +573,7 @@ function replayWeaponIcon(weapon, weaponCode = "") {
   }
   if (kind.includes("weapon-throwable")) {
     const iconPaths = {
-      "throwable-frag": "M8 1h4v2l2 1v2l2 2v5l-2 2H6l-2-2V8l2-2V4l2-1zM7 7h6M6 9h8M7 11h6M9 1V0h2v1",
+      "throwable-frag": "M8.25 2.1h7.5v1.65l2.1 1.2v2.4c1.4 1.35 2.25 3.25 2.25 5.3a6.1 6.1 0 0 1-12.2 0c0-2.05.85-3.95 2.25-5.3v-2.4l2.1-1.2V2.1zM8 1h8.1v1.4H8zM7.9 5.5h8.2M7.1 8h9.8M6.4 10.5h11.2M6.2 13h11.6",
       "throwable-molotov": "M8 5h4v5l2 2v3H6v-3l2-2zM9 5V2l2-2 1 2-1 3M8 11h4",
       "throwable-incendiary": "M8 6h4v4l2 2v3H6v-3l2-2zM8 5c-1-2 2-2 1-5 3 2 3 4 2 6M7 12h6",
       "throwable-c4": "M4 3h12v11H4zM7 6h2v2H7zM11 6h2v2h-2zM7 10h6M9 1h2v2H9z",
@@ -1263,10 +1275,7 @@ document.addEventListener("click", (event) => {
     state.drag = null;
     replayStates.set(match.matchId, state);
     const playButton = root.querySelector("[data-replay-play]");
-    if (playButton) {
-      playButton.textContent = "▶";
-      playButton.setAttribute("aria-label", "리플레이 재생");
-    }
+    setReplayPlaybackButton(playButton, false);
     updateReplay(root, match, state);
     root.scrollIntoView({ behavior: "smooth", block: "center" });
     return;
@@ -1286,10 +1295,7 @@ document.addEventListener("click", (event) => {
     state.time = Number(damageEventRow.dataset.replayTime) || 0;
     replayStates.set(match.matchId, state);
     const playButton = root.querySelector("[data-replay-play]");
-    if (playButton) {
-      playButton.textContent = "▶";
-      playButton.setAttribute("aria-label", "리플레이 재생");
-    }
+    setReplayPlaybackButton(playButton, false);
     updateReplay(root, match, state);
     root.scrollIntoView({ behavior: "smooth", block: "center" });
     return;
@@ -1307,10 +1313,7 @@ document.addEventListener("click", (event) => {
     state.lastFrame = null;
     replayStates.set(match.matchId, state);
     const playButton = root.querySelector("[data-replay-play]");
-    if (playButton) {
-      playButton.textContent = "Ⅱ";
-      playButton.setAttribute("aria-label", "리플레이 일시정지");
-    }
+    setReplayPlaybackButton(playButton, true);
     updateReplay(root, match, state);
     const tick = (now) => {
       if (!state.playing || !root.isConnected) {
@@ -1326,10 +1329,7 @@ document.addEventListener("click", (event) => {
         state.playing = false;
         state.frameId = null;
         state.lastFrame = null;
-        if (playButton) {
-          playButton.textContent = "▶";
-          playButton.setAttribute("aria-label", "리플레이 재생");
-        }
+        setReplayPlaybackButton(playButton, false);
         updateReplay(root, match, state);
         return;
       }
@@ -1376,14 +1376,12 @@ document.addEventListener("click", (event) => {
       if (state.frameId) cancelAnimationFrame(state.frameId);
       state.frameId = null;
       state.lastFrame = null;
-      playButton.textContent = "▶";
-      playButton.setAttribute("aria-label", "리플레이 재생");
+      setReplayPlaybackButton(playButton, false);
     } else {
       if (state.time >= duration) state.time = 0;
       state.playing = true;
       state.lastFrame = null;
-      playButton.textContent = "Ⅱ";
-      playButton.setAttribute("aria-label", "리플레이 일시정지");
+      setReplayPlaybackButton(playButton, true);
       const tick = (now) => {
         if (!state.playing || !root.isConnected) {
           state.playing = false;
@@ -1397,8 +1395,7 @@ document.addEventListener("click", (event) => {
           state.playing = false;
           state.frameId = null;
           state.lastFrame = null;
-          playButton.textContent = "▶";
-          playButton.setAttribute("aria-label", "리플레이 재생");
+          setReplayPlaybackButton(playButton, false);
           updateReplay(root, match, state);
           return;
         }
@@ -1481,10 +1478,7 @@ document.addEventListener("input", (event) => {
   state.time = Number(seek.value) || 0;
   replayStates.set(match.matchId, state);
   const playButton = root.querySelector("[data-replay-play]");
-  if (playButton) {
-    playButton.textContent = "▶";
-    playButton.setAttribute("aria-label", "리플레이 재생");
-  }
+  setReplayPlaybackButton(playButton, false);
   updateReplay(root, match, state);
 });
 

@@ -912,7 +912,7 @@ nav a:hover {
   text-align:center;
   white-space:nowrap
 }
-.replay-downed-icon { display:none; position:absolute; width:13px; height:13px; fill:#fff; pointer-events:none }
+.replay-downed-icon { display:none; position:absolute; width:16px; height:12px; fill:none; stroke:#fff; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; pointer-events:none }
 .replay-player-marker.is-downed>span { display:none }
 .replay-player-marker.is-downed .replay-downed-icon { display:block }
 .replay-player-marker>.replay-player-name {
@@ -993,7 +993,8 @@ nav a:hover {
 }
 .replay-zoom-controls {
   position:absolute;
-  top:10px;
+  top:auto;
+  bottom:65px;
   right:10px;
   display:flex;
   z-index:4;
@@ -1012,6 +1013,20 @@ nav a:hover {
 }
 .replay-phase-badge { top:10px; left:10px }
 .replay-status-badge { top:10px; left:50%; transform:translateX(-50%); white-space:nowrap; font-weight:700 }
+.replay-alive-badge {
+  position:absolute;
+  top:10px;
+  right:10px;
+  z-index:3;
+  padding:5px 9px;
+  border:1px solid #ffffff35;
+  border-radius:5px;
+  background:#111820df;
+  color:#f2f4f6;
+  font-size:11px;
+  font-weight:700;
+  pointer-events:none
+}
 .replay-killfeed {
   position:absolute;
   top:43px;
@@ -1154,6 +1169,8 @@ nav a:hover {
   background:#111820e8
 }
 .replay-play {
+  display:grid;
+  place-items:center;
   flex:0 0 38px;
   width:38px;
   height:38px;
@@ -1163,6 +1180,10 @@ nav a:hover {
   color:var(--accent);
   cursor:pointer
 }
+.replay-play-icon { display:block; width:17px; height:17px; fill:currentColor }
+.replay-icon-pause { display:none }
+.replay-play.is-playing .replay-icon-play { display:none }
+.replay-play.is-playing .replay-icon-pause { display:block }
 .replay-seek { flex:1; min-width:60px; accent-color:var(--accent) }
 .replay-time { color:#c4cbd3; font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap }
 .replay-phase-controls {

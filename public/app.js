@@ -302,6 +302,27 @@ function formatZoneDuration(seconds) {
   return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, "0")}`;
 }
 
+function inferZoneTiming(zones, changes, phase, startedAt, time) {
+  const nextPhase = changes.find((change) => Number.isFinite(change.phase) && change.elapsedSeconds > startedAt);
+  const phaseEnd = nextPhase?.elapsedSeconds ?? Infinity;
+  const samples = zones.filter((sample) => sample.elapsedSeconds >= startedAt && sample.elapsedSeconds < phaseEnd && sample.safety);
+  const moving = (a, b) => Math.abs(a.radius - b.radius) > 1 || Math.hypot(a.x - b.x, a.y - b.y) > 1;
+  let firstMove = -1;
+  let lastMove = -1;
+  for (let i = 1; i < samples.length; i += 1) {
+    if (moving(samples[i - 1].safety, samples[i].safety)) {
+      if (firstMove < 0) firstMove = i;
+      lastMove = i;
+    }
+  }
+  if (firstMove < 0) return null;
+  const shrinkStart = samples[firstMove - 1].elapsedSeconds;
+  const shrinkEnd = samples[lastMove].elapsedSeconds;
+  if (time < shrinkStart) return `페이즈 ${phase} | 대기 약 ${formatZoneDuration(shrinkStart - time)}`;
+  if (time <= shrinkEnd) return `페이즈 ${phase} | 축소 약 ${formatZoneDuration(shrinkEnd - time)}`;
+  return null;
+}
+
 function interpolateZone(samples, time, key) {
   if (!samples?.length) return null;
   let before = null;
@@ -631,7 +652,7 @@ function updateReplay(root, match, state) {
         ? `페이즈 ${currentPhase} | 대기 ${formatZoneDuration(warningDuration - elapsedInPhase)}`
         : `페이즈 ${currentPhase} | 축소 ${formatZoneDuration(Math.max(0, releaseDuration - (elapsedInPhase - warningDuration)))}`;
     } else phaseLabel.textContent = currentPhase !== null
-      ? `페이즈 ${currentPhase} | 시간 정보 없음`
+      ? inferZoneTiming(replay.zones || [], replay.phases?.changes || [], currentPhase, phaseStartedAt, time) || `페이즈 ${currentPhase} | 시간 정보 없음`
       : zoneSample ? "자기장 위치" : "자기장 정보 없음";
   }
   const stateLabel = root.querySelector("[data-replay-state-label]");

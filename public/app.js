@@ -1418,7 +1418,10 @@ document.addEventListener("click", (event) => {
   let shouldAutoPlay = false;
   if (expandedMatchIds.has(matchId)) {
     expandedMatchIds.delete(matchId);
+    stopReplayAnimation(matchId);
   } else {
+    for (const expandedMatchId of expandedMatchIds) stopReplayAnimation(expandedMatchId);
+    expandedMatchIds.clear();
     expandedMatchIds.add(matchId);
     shouldAutoPlay = true;
   }

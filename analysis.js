@@ -103,6 +103,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
           name: participant.attributes.stats.name,
           positions: [],
           healthEvents: [],
+          boostEvents: [],
           lifeEvents: [],
           phaseEvents: [],
         };
@@ -208,6 +209,15 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
       if (elapsedSeconds !== null && Number.isFinite(Number(event.phase))) {
         replayPhases.push({ phase: Number(event.phase), elapsedSeconds });
       }
+      continue;
+    }
+
+    if (replayMapSizeCm && event._T === "LogItemUse") {
+      const replayPlayer = replayPlayerForCharacter(event.character);
+      const itemId = String(event.item?.itemId || "");
+      const amount = /EnergyDrink/i.test(itemId) ? 40 : /PainKiller/i.test(itemId) ? 60 : /AdrenalineSyringe/i.test(itemId) ? 100 : 0;
+      const elapsedSeconds = elapsedSecondsAt(event);
+      if (replayPlayer && amount && elapsedSeconds !== null) replayPlayer.boostEvents.push({ elapsedSeconds, amount });
       continue;
     }
 
@@ -470,6 +480,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   for (const replayPlayer of replayPlayers) {
     replayPlayer.positions.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
     replayPlayer.healthEvents.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
+    replayPlayer.boostEvents.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
     replayPlayer.lifeEvents.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
     replayPlayer.phaseEvents.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
     delete replayPlayer.playerId;

@@ -161,7 +161,7 @@ function renderMatchReplay(match) {
   const currentReplayState = replayStates.get(match.matchId);
   const replaySpeed = currentReplayState?.speed || 1;
   const markers = replay.players.map((player) => `
-    <span class="replay-player-marker ${player.isFriendly ? `player-slot-${player.slot}` : "replay-enemy-marker"}" data-player-marker="${player.markerId}" ${player.isFriendly ? "" : `style="--team-color:${getEnemyTeamColor(player.teamId)}"`} aria-label="${player.teamId ?? "알 수 없는"}팀 ${escapeHtml(player.name)}">
+    <span class="replay-player-marker replay-enemy-marker" data-player-marker="${player.markerId}" style="--team-color:${getEnemyTeamColor(player.teamId)}" aria-label="${player.teamId ?? "알 수 없는"}팀 ${escapeHtml(player.name)}">
       <span>${player.teamId ?? "?"}</span>
       <svg class="replay-downed-icon" viewBox="0 0 24 16" aria-hidden="true"><path d="M1 8h5l2-5 3 10 3-7 2 3h7"/></svg>
       <i class="replay-movement-indicator" aria-hidden="true">
@@ -198,7 +198,7 @@ function renderMatchReplay(match) {
     team.members.push(player);
   }
   const roster = rosterTeams.map((team) => {
-    const teamColor = team.isFriendly ? "#c89516" : getEnemyTeamColor(team.id);
+    const teamColor = getEnemyTeamColor(team.id);
     return `
       <section class="replay-team-card" style="--roster-team-color:${teamColor}" aria-label="${team.id ?? "알 수 없는"}팀">
         <div class="replay-team-badge">${team.id ?? "?"}</div>
@@ -206,6 +206,7 @@ function renderMatchReplay(match) {
           ${team.members.map((player) => `
             <button class="replay-roster-player" type="button" data-player-roster="${player.markerId}" aria-label="${team.id ?? "알 수 없는"}팀 ${escapeHtml(player.name)} 포커싱">
               <span class="replay-roster-identity">${escapeHtml(player.name)}</span>
+              <span class="replay-boost-track" title="부스트 추정치: 아이템 사용 기록을 바탕으로 계산합니다" aria-label="부스트 추정치"><i data-player-boost></i></span>
               <span class="replay-health-track" aria-hidden="true"><i data-player-health></i></span>
             </button>
           `).join("")}
@@ -266,27 +267,13 @@ function renderMatchReplay(match) {
 }
 
 const enemyTeamPalette = (() => {
-  // Spread hues across red, teal and violet ranges, avoiding the squad's yellow,
-  // orange, blue and green marker colors. The final permutation keeps nearby
-  // team numbers from receiving neighboring hues.
-  const ranges = [[0, 28], [150, 198], [250, 360]];
-  const totalHueRange = ranges.reduce((sum, [start, end]) => sum + end - start, 0);
+  // Spread neighbouring team IDs around the full hue wheel.
   const colors = Array.from({ length: 50 }, (_, index) => {
-    let hueOffset = (index + 0.5) * totalHueRange / 50;
-    let hue = 0;
-    for (const [start, end] of ranges) {
-      const rangeLength = end - start;
-      if (hueOffset < rangeLength) {
-        hue = start + hueOffset;
-        break;
-      }
-      hueOffset -= rangeLength;
-    }
-    const saturation = 72 + (index % 3) * 5;
-    const lightness = 59 + (index % 4) * 4;
-    return `hsl(${hue.toFixed(1)} ${saturation}% ${lightness}%)`;
+    const hue = (index * 137.508 + 15) % 360;
+    const lightness = [49, 61, 42, 70][Math.floor(index / 12) % 4];
+    return `hsl(${hue.toFixed(1)} 88% ${lightness}%)`;
   });
-  return Array.from({ length: 50 }, (_, index) => colors[(index * 17) % 50]);
+  return colors;
 })();
 
 function getEnemyTeamColor(teamId) {
@@ -434,6 +421,19 @@ function replayPlayerHealth(player, time) {
   return Math.max(0, Math.min(100, Number(health) || 0));
 }
 
+function replayPlayerBoost(player, time) {
+  if (!Array.isArray(player.boostEvents)) return null;
+  let boost = 0;
+  let previousTime = 0;
+  for (const event of player.boostEvents) {
+    if (event.elapsedSeconds > time) break;
+    boost = Math.max(0, boost - Math.max(0, event.elapsedSeconds - previousTime) / 3);
+    boost = Math.min(100, boost + event.amount);
+    previousTime = event.elapsedSeconds;
+  }
+  return Math.max(0, boost - Math.max(0, time - previousTime) / 3);
+}
+
 function setReplayPlaybackButton(button, playing) {
   if (!button) return;
   button.classList.toggle("is-playing", playing);
@@ -562,6 +562,15 @@ function updateReplay(root, match, state) {
     const lifeState = replayLifeState(player, time);
     const health = rosterRow.querySelector("[data-player-health]");
     if (health) health.style.width = `${lifeState?.type === "downed" || lifeState?.type === "death" ? 100 : replayPlayerHealth(player, time)}%`;
+    const boost = rosterRow.querySelector("[data-player-boost]");
+    const boostValue = replayPlayerBoost(player, time);
+    if (boost) boost.style.width = `${lifeState?.type === "death" ? 0 : boostValue ?? 0}%`;
+    const boostTrack = boost?.parentElement;
+    if (boostTrack) {
+      const label = boostValue === null ? "부스트 기록을 사용할 수 없습니다" : `부스트 추정치 약 ${Math.round(boostValue)}%`;
+      boostTrack.title = label;
+      boostTrack.setAttribute("aria-label", label);
+    }
     rosterRow.classList.toggle("is-downed", lifeState?.type === "downed");
     rosterRow.classList.toggle("is-dead", lifeState?.type === "death");
   }

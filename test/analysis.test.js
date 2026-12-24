@@ -49,6 +49,18 @@ test("only counts strictly later damage per victim, regardless of telemetry orde
   assert.deepEqual(result.teammateDamageAttackers.sort(), ["B", "C"]);
 });
 
+test("records boost item use for replay players in timestamp order", async () => {
+  const use = (name, itemId, seconds) => ({ _T: "LogItemUse", _D: new Date(Date.parse("2026-10-20T00:00:00Z") + seconds * 1000).toISOString(), character: { name }, item: { itemId } });
+  const result = await analyze([
+    damage("A", "B", 10, 1000),
+    use("B", "Item_Boost_PainKiller_C", 20),
+    use("B", "Item_Boost_EnergyDrink_C", 10),
+    use("B", "Item_Heal_Bandage_C", 15),
+  ]);
+  const player = result.replay.players.find((item) => item.name === "B");
+  assert.deepEqual(player.boostEvents, [{ elapsedSeconds: 10, amount: 40 }, { elapsedSeconds: 20, amount: 60 }]);
+});
+
 test("valid no-friendly-damage match is distinct from unavailable analysis", async () => {
   assert.equal(await analyze([damage("A", "Enemy", 100, 1000)]), null);
   const noAsset = fixture();

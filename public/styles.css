@@ -2255,6 +2255,7 @@ body { background:var(--bg); color:var(--text); font-family:"Pretendard","Segoe 
   border-radius:5px;
   background:var(--roster-team-color);
   color:#fff;
+  text-shadow:0 1px 3px #000, 0 0 2px #000;
   font-size:12px;
   font-weight:800;
   font-variant-numeric:tabular-nums
@@ -2280,6 +2281,8 @@ body { background:var(--bg); color:var(--text); font-family:"Pretendard","Segoe 
 .replay-roster-player:hover,.replay-roster-player:focus-visible { color:var(--text) }
 .replay-roster-player:focus-visible { outline:2px solid var(--accent-dark); outline-offset:1px }
 .replay-roster-identity { display:block; overflow:hidden; font-size:10px; line-height:1.2; text-overflow:ellipsis; white-space:nowrap }
+.replay-boost-track { display:block; height:3px; overflow:hidden; border-radius:3px; background:#9aa0a65c }
+.replay-boost-track i { display:block; width:0; height:100%; border-radius:inherit; background:#f5bb16 }
 .replay-health-track { display:block; height:4px; overflow:hidden; border-radius:3px; background:#9aa0a65c }
 .replay-health-track i { display:block; width:100%; height:100%; border-radius:inherit; background:#48c774; transition:width .12s linear,background-color .12s linear }
 .replay-roster-player.is-downed .replay-health-track i { background:#e44444 }

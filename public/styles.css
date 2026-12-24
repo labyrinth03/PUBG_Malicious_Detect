@@ -2242,7 +2242,7 @@ body { background:var(--bg); color:var(--text); font-family:"Pretendard","Segoe 
   grid-template-columns:32px minmax(0,1fr);
   align-items:stretch;
   gap:8px;
-  padding:7px;
+  padding:5px;
   border:1px solid var(--line);
   border-radius:7px;
   background:var(--bg)
@@ -2250,7 +2250,7 @@ body { background:var(--bg); color:var(--text); font-family:"Pretendard","Segoe 
 .replay-team-badge {
   display:grid;
   place-items:center;
-  min-height:44px;
+  min-height:36px;
   padding:5px 2px;
   border-radius:5px;
   background:var(--roster-team-color);
@@ -2259,14 +2259,14 @@ body { background:var(--bg); color:var(--text); font-family:"Pretendard","Segoe 
   font-weight:800;
   font-variant-numeric:tabular-nums
 }
-.replay-team-members { display:grid; min-width:0; gap:4px }
+.replay-team-members { display:grid; min-width:0; gap:2px }
 .replay-roster-player {
   display:grid;
-  height:32px;
+  height:27px;
   min-width:0;
   align-content:center;
-  gap:3px;
-  padding:2px 0 3px;
+  gap:2px;
+  padding:1px 0 2px;
   border:0;
   border-bottom:1px solid var(--line);
   border-radius:4px;
@@ -2277,7 +2277,8 @@ body { background:var(--bg); color:var(--text); font-family:"Pretendard","Segoe 
 }
 .replay-roster-player:last-child { border-bottom:0; padding-bottom:1px }
 .replay-roster-player span { margin-left:0 }
-.replay-roster-player:hover,.replay-roster-player:focus-visible { color:var(--roster-team-color); outline:none }
+.replay-roster-player:hover,.replay-roster-player:focus-visible { color:var(--text) }
+.replay-roster-player:focus-visible { outline:2px solid var(--accent-dark); outline-offset:1px }
 .replay-roster-identity { display:block; overflow:hidden; font-size:10px; line-height:1.2; text-overflow:ellipsis; white-space:nowrap }
 .replay-health-track { display:block; height:4px; overflow:hidden; border-radius:3px; background:#9aa0a65c }
 .replay-health-track i { display:block; width:100%; height:100%; border-radius:inherit; background:#48c774; transition:width .12s linear,background-color .12s linear }

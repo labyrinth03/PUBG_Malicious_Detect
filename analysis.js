@@ -544,6 +544,8 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
     teamKillDamage: Number(teamKillDamage.toFixed(1)),
     selfDamage: Number(selfDamage.toFixed(1)),
     teammateReturnDamage: Number(teammateReturnDamage.toFixed(1)),
+    teammateDamageReceived: Number(teammateReturnDamageEvents.reduce((sum, event) => sum + event.damage, 0).toFixed(1)),
+    teammateDamageAttackers: [...new Set(teammateReturnDamageEvents.map((event) => event.attackerName))],
     damageDifference: Number((totalWeaponDamage - officialDamage - teamKillDamage - selfDamage).toFixed(1)),
     accountedDamage: Number((officialDamage + teamKillDamage + selfDamage).toFixed(1)),
     teamDamageByWeapon: Object.entries(teamDamageByWeapon)

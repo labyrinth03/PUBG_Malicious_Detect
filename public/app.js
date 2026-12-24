@@ -1224,31 +1224,23 @@ function renderMatches(matches) {
       const damageComparison = `공식 적 피해 + 자기 피해 + 아군 피해: ${match.accountedDamage.toFixed(1)} / telemetry 합계: ${match.totalWeaponDamage.toFixed(1)} / 차이(telemetry − 합산): ${match.damageDifference.toFixed(1)}`;
       const isExpanded = expandedMatchIds.has(match.matchId);
       const damagedTeammates = [...new Set(match.teamDamageDetails.map((item) => item.victimName))].map(escapeHtml).join(", ");
-      const teammateReturnDamage = match.teammateReturnDamage;
-      const teammateReturnBadge = teammateReturnDamage > 0
-        ? `<div class="damage-badge received-damage-badge">공격 이후 받은 피해 ${match.teammateReturnDamage.toFixed(1)}</div>`
-        : "";
+      const attackers = (match.teammateDamageAttackers || []).map(escapeHtml).join(", ") || "없음";
+      const receivedDamage = match.teammateDamageReceived;
 
       return `
         <article class="match-card ${isExpanded ? "expanded" : ""}">
           <header class="match-head match-toggle" data-match-id="${escapeHtml(match.matchId)}" role="button" tabindex="0" aria-expanded="${isExpanded}">
-            <div>
-              <h2 class="match-title">${escapeHtml(match.playedAt)} · ${escapeHtml(match.mapName)}</h2>
-              <div class="match-meta">
-                ${escapeHtml(match.matchType)} · ${escapeHtml(match.teamType)} · 매치 ID ${escapeHtml(match.matchId)}
-              </div>
-            </div>
-            <div class="match-preview-stats">
-              <div class="damaged-teammates"><strong>피해 입은 아군 :</strong> ${damagedTeammates}</div>
-              <div class="preview-badges">
-                <div class="damage-badge">아군에게 입힌 데미지 : ${match.teamKillDamage.toFixed(1)}</div>
-                ${teammateReturnBadge}
-              </div>
-            </div>
+            <div class="match-overview-mode"><strong>${escapeHtml(match.teamType)} (${escapeHtml(match.matchType)})</strong><span>${escapeHtml(match.playedAt)}</span></div>
+            <div class="match-overview-map"><strong>${escapeHtml(match.mapName)}</strong><span>맵</span></div>
+            <div class="match-overview-numbers"><div><strong>${match.kills ?? "-"}</strong><span>킬</span></div><div><strong>${match.officialDamage.toFixed(1)}</strong><span>딜량</span></div><div><strong>${match.assists ?? "-"}</strong><span>어시스트</span></div></div>
+            <div class="match-overview-team"><span>함께한 팀원</span><strong>${[match.playerName, ...match.teamMembers].map(escapeHtml).join(", ")}</strong></div>
+            <div class="match-overview-damage"><div><span>피해 입은 아군</span><strong>${damagedTeammates || "없음"}</strong><small>아군에게 입힌 데미지 <b>${match.teamKillDamage.toFixed(1)}</b></small></div><div><span>피해 입힌 아군</span><strong>${attackers}</strong><small>아군에게 입은 데미지 <b>${Number.isFinite(receivedDamage) ? receivedDamage.toFixed(1) : "확인 불가"}</b></small></div></div>
+            <span class="match-overview-expand" aria-hidden="true">${isExpanded ? "접기" : "상세"} <span>⌄</span></span>
           </header>
           <div class="match-detail" ${isExpanded ? "" : "hidden"}>
             <div class="match-body">
               <dl class="detail-list">
+                <div><dt>매치 ID</dt><dd>${escapeHtml(match.matchId)}</dd></div>
                 <div><dt>순위</dt><dd>${match.rank}</dd></div>
                 <div><dt>팀 생존시간</dt><dd>${formatSurvival(match.teamSurvivalSeconds)}</dd></div>
                 <div><dt>팀원</dt><dd>${teamMembers}</dd></div>

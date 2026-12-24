@@ -45,6 +45,8 @@ test("only counts strictly later damage per victim, regardless of telemetry orde
   ]);
   assert.equal(result.teammateReturnDamage, 7);
   assert.deepEqual(result.teammateReturnDamageDetails.map((item) => item.damage), [4, 3]);
+  assert.equal(result.teammateDamageReceived, 30);
+  assert.deepEqual(result.teammateDamageAttackers.sort(), ["B", "C"]);
 });
 
 test("valid no-friendly-damage match is distinct from unavailable analysis", async () => {

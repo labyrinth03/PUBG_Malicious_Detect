@@ -234,6 +234,7 @@ function renderMatchReplay(match) {
           <div class="replay-zone replay-zone-red" data-replay-zone="red"></div>
         </div>
         <svg class="replay-shot-lines" data-replay-shot-lines viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="replay-supplies" data-replay-supplies aria-label="보급과 플레어 표시"></div>
         <div class="replay-markers">${markers}</div>
         <div class="replay-phase-badge" data-replay-phase-label>자기장 정보 없음</div>
         <div class="replay-status-badge" data-replay-state-label hidden></div>
@@ -434,6 +435,46 @@ function replayPlayerBoost(player, time) {
   return Math.max(0, boost - Math.max(0, time - previousTime) / 3);
 }
 
+function replaySupplyMarkers(replay, time) {
+  if (!replay._supplyTimeline) {
+    const markers = [];
+    const pending = [];
+    for (const event of replay.supplyEvents || []) {
+      if (event.type === "flare") {
+        markers.push({ type: "flare", start: event.elapsedSeconds, location: event.location, name: event.playerName });
+      } else if (event.type === "spawn") {
+        const marker = { type: /brdm/i.test(event.packageId) ? "brdm" : "crate", start: event.elapsedSeconds, location: event.location, packageId: event.packageId, uniqueId: event.packageUniqueId };
+        markers.push(marker);
+        pending.push(marker);
+      } else if (event.type === "land") {
+        let best = null;
+        let bestDistance = Infinity;
+        for (const candidate of pending) {
+          const age = event.elapsedSeconds - candidate.start;
+          if (age < 0 || age > 180) continue;
+          if (candidate.uniqueId != null && event.packageUniqueId != null && candidate.uniqueId !== event.packageUniqueId) continue;
+          if (candidate.packageId && event.packageId && candidate.packageId !== event.packageId) continue;
+          const distance = Math.hypot(candidate.location.x - event.location.x, candidate.location.y - event.location.y);
+          if (distance < 25000 && distance < bestDistance) { best = candidate; bestDistance = distance; }
+        }
+        if (best) {
+          best.landedAt = event.elapsedSeconds;
+          best.landedLocation = event.location;
+          pending.splice(pending.indexOf(best), 1);
+        } else {
+          markers.push({ type: /brdm/i.test(event.packageId) ? "brdm" : "crate", start: event.elapsedSeconds, landedAt: event.elapsedSeconds, location: event.location, landedLocation: event.location });
+        }
+      }
+    }
+    replay._supplyTimeline = markers;
+  }
+  return replay._supplyTimeline.filter((marker) => time >= marker.start && (marker.type !== "flare" || time < marker.start + 60) && (marker.type !== "brdm" || marker.landedAt == null || time < marker.landedAt)).map((marker) => {
+    if (marker.landedAt == null || !marker.landedLocation || time >= marker.landedAt) return { ...marker, location: marker.landedLocation && time >= marker.landedAt ? marker.landedLocation : marker.location, airborne: marker.type !== "flare" && marker.landedAt == null };
+    const ratio = Math.max(0, Math.min(1, (time - marker.start) / (marker.landedAt - marker.start)));
+    return { ...marker, location: { x: marker.location.x + (marker.landedLocation.x - marker.location.x) * ratio, y: marker.location.y + (marker.landedLocation.y - marker.location.y) * ratio }, airborne: true };
+  });
+}
+
 function setReplayPlaybackButton(button, playing) {
   if (!button) return;
   button.classList.toggle("is-playing", playing);
@@ -487,6 +528,15 @@ async function startReplayRecording(root, match, button) {
       }
       for (const line of map.querySelectorAll('.replay-shot-line')) {
         ctx.beginPath(); ctx.moveTo(Number(line.getAttribute('x1')) * size / 100, Number(line.getAttribute('y1')) * size / 100); ctx.lineTo(Number(line.getAttribute('x2')) * size / 100, Number(line.getAttribute('y2')) * size / 100); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+      for (const marker of map.querySelectorAll('.replay-supply-marker')) {
+        const [x, y] = pos(marker);
+        ctx.fillStyle = '#18232d'; ctx.fillRect(x - 13, y - 13, 26, 26);
+        ctx.strokeStyle = '#fff'; ctx.strokeRect(x - 13, y - 13, 26, 26);
+        ctx.fillStyle = marker.classList.contains('is-flare') ? '#ff5959' : marker.classList.contains('is-brdm') ? '#7ce5a7' : '#f7c744';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 10px sans-serif';
+        ctx.fillText(marker.classList.contains('is-flare') ? 'F' : marker.classList.contains('is-brdm') ? 'B' : '▣', x, y);
+        if (marker.classList.contains('is-airborne')) { ctx.beginPath(); ctx.arc(x, y - 13, 8, Math.PI, 0); ctx.stroke(); }
       }
       for (const marker of map.querySelectorAll('[data-player-marker]')) {
         if (marker.hidden) continue;
@@ -600,6 +650,18 @@ function updateReplay(root, match, state) {
   root.style.setProperty("--replay-pan-y", `${state.panY || 0}px`);
   const mapXPercent = (x) => 50 + (x / replay.mapSizeCm * 100 - 50) * zoom + (state.panX || 0) / mapWidth * 100;
   const mapYPercent = (y) => 50 + (y / replay.mapSizeCm * 100 - 50) * zoom + (state.panY || 0) / mapHeight * 100;
+  const supplyLayer = root.querySelector("[data-replay-supplies]");
+  if (supplyLayer) {
+    const icons = {
+      flare: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11l3 3-2 3h-3l-2 7H6l1-7H3zM16 5l2-3 1 3 3 1-3 1-1 3-2-3-3-1z"/></svg>',
+      crate: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v13H3zM2 4h20v4H2z"/><path d="M8 8v12m8-12v12M3 13h18" fill="none" stroke="#19212a" stroke-width="1.5"/></svg>',
+      brdm: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h15l3 4v5h-2a2 2 0 0 1-4 0H9a2 2 0 0 1-4 0H3zM6 6h9l3 3H5zM11 6V4h2v2z"/></svg>',
+    };
+    supplyLayer.innerHTML = replaySupplyMarkers(replay, time).map((marker) => {
+      const description = marker.type === "flare" ? `플레어건 사용${marker.name ? `: ${marker.name}` : ""}` : marker.type === "brdm" ? "BRDM 낙하" : marker.airborne ? "보급상자 낙하 중" : "보급상자 착지";
+      return `<span class="replay-supply-marker is-${marker.type}${marker.airborne ? " is-airborne" : ""}" style="left:${mapXPercent(marker.location.x)}%;top:${mapYPercent(marker.location.y)}%" title="${escapeHtml(description)}" aria-label="${escapeHtml(description)}">${icons[marker.type]}</span>`;
+    }).join("");
+  }
   let zoneSample = null;
   for (const sample of replay.zones || []) {
     if (sample.elapsedSeconds > time) break;

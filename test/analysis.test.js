@@ -61,6 +61,20 @@ test("records boost item use for replay players in timestamp order", async () =>
   assert.deepEqual(player.boostEvents, [{ elapsedSeconds: 10, amount: 40 }, { elapsedSeconds: 20, amount: 60 }]);
 });
 
+test("records flare shots and supply package spawn and landing locations", async () => {
+  const stamp = (seconds) => new Date(Date.parse("2026-10-20T00:00:00Z") + seconds * 1000).toISOString();
+  const result = await analyze([
+    damage("A", "B", 10, 1000),
+    { _T: "LogPlayerUseFlareGun", _D: stamp(5), attacker: { name: "B", location: { x: 1000, y: 2000 } } },
+    { _T: "LogCarePackageSpawn", _D: stamp(10), itemPackage: { itemPackageId: "CarePackage", location: { x: 1100, y: 2100, z: 10000 } } },
+    { _T: "LogCarePackageLand", _D: stamp(20), itemPackage: { itemPackageId: "CarePackage", location: { x: 1200, y: 2200 } } },
+    { _T: "LogCarePackageLand", _D: stamp(30), itemPackage: { location: { x: -1, y: 0 } } },
+  ]);
+  assert.deepEqual(result.replay.supplyEvents.map((event) => event.type), ["flare", "spawn", "land"]);
+  assert.equal(result.replay.supplyEvents[0].playerName, "B");
+  assert.equal(result.replay.supplyEvents[2].location.x, 1200);
+});
+
 test("valid no-friendly-damage match is distinct from unavailable analysis", async () => {
   assert.equal(await analyze([damage("A", "Enemy", 100, 1000)]), null);
   const noAsset = fixture();

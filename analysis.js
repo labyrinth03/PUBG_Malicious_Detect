@@ -115,6 +115,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   const replayKillEvents = [];
   const replayPhases = [];
   const replayZones = [];
+  const replaySupplyEvents = [];
   let replayZonePhaseOptions = [];
   const replayPlayerForCharacter = (character) => {
     const byId = character?.accountId ? replayPlayersById.get(character.accountId) : null;
@@ -170,6 +171,24 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
     return cause && !/^(none|unknown)$/i.test(cause);
   }) || "Unknown";
   for (const event of telemetryData) {
+    if (replayMapSizeCm && ["LogCarePackageSpawn", "LogCarePackageLand", "LogPlayerUseFlareGun"].includes(event._T)) {
+      const elapsedSeconds = elapsedSecondsAt(event);
+      const packageData = event.itemPackage || {};
+      const location = event._T === "LogPlayerUseFlareGun"
+        ? getValidLocation(event.attacker, replayMapSizeCm)
+        : getValidLocation({ location: packageData.location }, replayMapSizeCm);
+      if (elapsedSeconds !== null && location) {
+        replaySupplyEvents.push({
+          type: event._T === "LogPlayerUseFlareGun" ? "flare" : event._T === "LogCarePackageSpawn" ? "spawn" : "land",
+          elapsedSeconds,
+          location,
+          packageId: String(packageData.itemPackageId || ""),
+          packageUniqueId: packageData.itemPackageUniqueId ?? packageData.uniqueId ?? null,
+          playerName: event._T === "LogPlayerUseFlareGun" ? String(event.attacker?.name || "") : "",
+        });
+      }
+      continue;
+    }
     if (replayMapSizeCm && event._T === "LogMatchStart") {
       try {
         const rawOptions = event.blueZoneCustomOptions;
@@ -489,6 +508,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
   replayKillEvents.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
   replayPhases.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
   replayZones.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
+  replaySupplyEvents.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
   const firstPositionTime = Math.min(...replayPlayers.flatMap((player) => player.positions.map((position) => position.elapsedSeconds)), Infinity);
   const aircraftTypes = ["BP_Aircraft_C", "BP_Aircraft", "Aircraft", "Plane"];
   const friendlyReplayPlayers = replayPlayers.filter((player) => player.isFriendly);
@@ -531,6 +551,7 @@ export async function analyzeMatchData(matchData, matchId, playerId, playerName,
           events: replayEvents,
           killEvents: replayKillEvents,
           zones: replayZones,
+          supplyEvents: replaySupplyEvents,
           zonePhaseOptions: replayZonePhaseOptions,
           phases: {
             lobby: lobbyTime,

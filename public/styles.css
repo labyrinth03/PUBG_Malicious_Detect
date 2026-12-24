@@ -848,6 +848,13 @@ nav a:hover {
   z-index:3;
   pointer-events:none
 }
+.replay-supplies { position:absolute; inset:0; z-index:2; pointer-events:none }
+.replay-supply-marker { position:absolute; display:grid; place-items:center; width:26px; height:26px; transform:translate(-50%,-50%); border:1px solid #fff; border-radius:5px; background:#18232de8; color:#fff; box-shadow:0 1px 5px #0009 }
+.replay-supply-marker svg { width:19px; height:19px; fill:currentColor }
+.replay-supply-marker.is-flare { color:#ff5959; border-color:#ff8585 }
+.replay-supply-marker.is-crate { color:#f7c744 }
+.replay-supply-marker.is-brdm { color:#7ce5a7 }
+.replay-supply-marker.is-airborne::before { position:absolute; content:""; width:18px; height:7px; top:-7px; border:2px solid #fff; border-bottom:0; border-radius:12px 12px 0 0 }
 .replay-shot-lines { position:absolute; inset:0; z-index:2; width:100%; height:100%; overflow:visible; pointer-events:none }
 .replay-shot-line-shadow { stroke:#111820; stroke-width:3px; stroke-linecap:round; opacity:.9; vector-effect:non-scaling-stroke }
 .replay-shot-line { stroke:#fff; stroke-width:1.5px; stroke-linecap:round; vector-effect:non-scaling-stroke }

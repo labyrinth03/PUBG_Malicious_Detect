@@ -272,7 +272,7 @@ const enemyTeamPalette = (() => {
   const colors = Array.from({ length: 50 }, (_, index) => {
     const hue = (index * 137.508 + 15) % 360;
     const lightness = [49, 61, 42, 70][Math.floor(index / 12) % 4];
-    return `hsl(${hue.toFixed(1)} 88% ${lightness}%)`;
+    return `hsl(${hue.toFixed(1)} 52% ${lightness}%)`;
   });
   return colors;
 })();

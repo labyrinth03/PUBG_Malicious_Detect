@@ -200,7 +200,7 @@ function renderMatchReplay(match) {
   const roster = rosterTeams.map((team) => {
     const teamColor = getEnemyTeamColor(team.id);
     return `
-      <section class="replay-team-card" style="--roster-team-color:${teamColor}" aria-label="${team.id ?? "알 수 없는"}팀">
+      <section class="replay-team-card" style="--roster-team-color:${teamColor}" data-team-players="${team.members.map((player) => player.markerId).join(",")}" aria-label="${team.id ?? "알 수 없는"}팀">
         <div class="replay-team-badge">${team.id ?? "?"}</div>
         <div class="replay-team-members">
           ${team.members.map((player) => `
@@ -441,7 +441,10 @@ function replaySupplyMarkers(replay, time) {
     const pending = [];
     for (const event of replay.supplyEvents || []) {
       if (event.type === "flare") {
-        markers.push({ type: "flare", start: event.elapsedSeconds, location: event.location, name: event.playerName });
+        const zoneSample = [...(replay.zones || [])].reverse().find((sample) => sample.elapsedSeconds <= event.elapsedSeconds && event.elapsedSeconds - sample.elapsedSeconds <= 30 && sample.warning && sample.warning.radius > 0);
+        const zone = zoneSample?.warning;
+        const predicted = zone ? (Math.hypot(event.location.x - zone.x, event.location.y - zone.y) <= zone.radius ? "crate" : "brdm") : null;
+        markers.push({ type: "flare", start: event.elapsedSeconds, location: event.location, name: event.playerName, predicted });
       } else if (event.type === "spawn") {
         const marker = { type: /brdm/i.test(event.packageId) ? "brdm" : "crate", start: event.elapsedSeconds, location: event.location, packageId: event.packageId, uniqueId: event.packageUniqueId };
         markers.push(marker);
@@ -624,6 +627,15 @@ function updateReplay(root, match, state) {
     rosterRow.classList.toggle("is-downed", lifeState?.type === "downed");
     rosterRow.classList.toggle("is-dead", lifeState?.type === "death");
   }
+  if (playerRoster) {
+    const playerById = new Map(replay.players.map((player) => [String(player.markerId), player]));
+    for (const card of playerRoster.querySelectorAll("[data-team-players]")) {
+      const players = card.dataset.teamPlayers.split(",").map((id) => playerById.get(id)).filter(Boolean);
+      const eliminated = players.length > 0 && players.every((player) => replayLifeState(player, time)?.type === "death");
+      card.style.order = eliminated ? "1" : "0";
+      card.classList.toggle("is-eliminated", eliminated);
+    }
+  }
   root.style.setProperty("--replay-zoom", String(state.zoom || 1));
   root.style.setProperty("--replay-pan-x", `${state.panX || 0}px`);
   root.style.setProperty("--replay-pan-y", `${state.panY || 0}px`);
@@ -658,8 +670,10 @@ function updateReplay(root, match, state) {
       brdm: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h15l3 4v5h-2a2 2 0 0 1-4 0H9a2 2 0 0 1-4 0H3zM6 6h9l3 3H5zM11 6V4h2v2z"/></svg>',
     };
     supplyLayer.innerHTML = replaySupplyMarkers(replay, time).map((marker) => {
-      const description = marker.type === "flare" ? `플레어건 사용${marker.name ? `: ${marker.name}` : ""}` : marker.type === "brdm" ? "BRDM 낙하" : marker.airborne ? "보급상자 낙하 중" : "보급상자 착지";
-      return `<span class="replay-supply-marker is-${marker.type}${marker.airborne ? " is-airborne" : ""}" style="left:${mapXPercent(marker.location.x)}%;top:${mapYPercent(marker.location.y)}%" title="${escapeHtml(description)}" aria-label="${escapeHtml(description)}">${icons[marker.type]}</span>`;
+      const predicted = marker.predicted === "crate" ? " · 보급상자 호출 예상" : marker.predicted === "brdm" ? " · BRDM 호출 예상" : " · 호출 종류 확인 불가";
+      const description = marker.type === "flare" ? `플레어건 사용${marker.name ? `: ${marker.name}` : ""}${predicted} (호출 성공 여부 미확인)` : marker.type === "brdm" ? "BRDM 낙하" : marker.airborne ? "보급상자 낙하 중" : "보급상자 착지";
+      const predictionLabel = marker.type === "flare" && marker.predicted ? (marker.predicted === "crate" ? "보급 예상" : "BRDM 예상") : "";
+      return `<span class="replay-supply-marker is-${marker.type}${marker.airborne ? " is-airborne" : ""}" style="left:${mapXPercent(marker.location.x)}%;top:${mapYPercent(marker.location.y)}%" title="${escapeHtml(description)}" aria-label="${escapeHtml(description)}">${icons[marker.type]}${predictionLabel ? `<small>${predictionLabel}</small>` : ""}</span>`;
     }).join("");
   }
   let zoneSample = null;

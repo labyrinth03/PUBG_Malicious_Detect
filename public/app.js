@@ -424,10 +424,18 @@ function replayPlayerHealth(player, time) {
 
 function replayPlayerBoost(player, time) {
   if (!Array.isArray(player.boostEvents)) return null;
+  const lifeState = replayLifeState(player, time);
+  if (lifeState?.type === "downed" || lifeState?.type === "death") return 0;
+  let resetTime = -Infinity;
+  for (const event of player.lifeEvents || []) {
+    if (event.elapsedSeconds > time) break;
+    if (event.type === "downed" || event.type === "death") resetTime = event.elapsedSeconds;
+  }
   let boost = 0;
   let previousTime = 0;
   for (const event of player.boostEvents) {
     if (event.elapsedSeconds > time) break;
+    if (event.elapsedSeconds <= resetTime) continue;
     boost = Math.max(0, boost - Math.max(0, event.elapsedSeconds - previousTime) / 3);
     boost = Math.min(100, boost + event.amount);
     previousTime = event.elapsedSeconds;

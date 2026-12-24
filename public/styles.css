@@ -1070,6 +1070,7 @@ nav a:hover {
 .replay-killfeed-icon { position:relative; display:grid; place-items:center; width:24px; height:17px; flex:none }
 .replay-killfeed-icon svg,.replay-killfeed-icon img { position:absolute; width:22px; height:16px; object-fit:contain; fill:#fff }
 .replay-killfeed-icon img { filter:brightness(0) invert(1) }
+.replay-killfeed-icon.weapon-throwable img { width:28px; height:22px }
 .replay-killfeed-icon.weapon-special svg { width:15px; height:15px }
 .replay-killfeed-icon.weapon-vehicle svg { width:22px; height:15px }
 .replay-killfeed-icon.weapon-melee svg { fill:#e9edf2 }

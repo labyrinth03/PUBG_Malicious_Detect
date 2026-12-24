@@ -881,14 +881,15 @@ function updateReplay(root, match, state) {
 function replayWeaponIconKind(weapon, weaponCode = "") {
   const code = String(weaponCode || "");
   const value = String(weapon || "");
+  if (/Emergency[_-]?Cover|Cover[_-]?Flare/i.test(code) || /emergency cover|긴급\s*엄폐/i.test(value)) return "weapon-throwable throwable-cover-flare";
+  if (/Bluezonebomb|BlueZone.*Grenade|Bz.*Grenade/i.test(code) || /bluezone grenade|bz grenade/i.test(value)) return "weapon-throwable throwable-bluezone";
+  if (/ProjStickyGrenade|Sticky.*Projectile/i.test(code) || /sticky bomb/i.test(value)) return "weapon-throwable throwable-sticky";
+  if (/ProjC4|C4.*Projectile/i.test(code) || /\bc4\b/i.test(value)) return "weapon-throwable throwable-c4";
   if (/Mortar_Projectile|Mortar.*Projectile/i.test(code)) return "weapon-throwable throwable-mortar";
   if (/ProjGrenade|Grenade.*Projectile/i.test(code)) return "weapon-throwable throwable-frag";
   if (/ProjMolotov|MolotovFire|FireEffectController|JerryCanFire|IncendiaryDebuff/i.test(code)) return "weapon-throwable throwable-molotov";
   if (/ProjIncendiary|Incendiary.*Projectile/i.test(code)) return "weapon-throwable throwable-incendiary";
-  if (/ProjC4|C4.*Projectile/i.test(code)) return "weapon-throwable throwable-c4";
-  if (/ProjStickyGrenade|Sticky.*Projectile/i.test(code)) return "weapon-throwable throwable-sticky";
   if (/PanzerFaust.*Projectile/i.test(code)) return "weapon-throwable throwable-panzer";
-  if (/Bluezonebomb|BlueZone.*Grenade|Bz.*Grenade/i.test(code) || /bluezone grenade|bz grenade/i.test(value)) return "weapon-throwable throwable-bluezone";
   if (/Smoke.*Grenade|ProjSmoke|SmokeBomb/i.test(code) || /smoke grenade/i.test(value)) return "weapon-throwable throwable-smoke";
   if (/Stun.*Grenade|Flash.*Grenade|ProjStun/i.test(code) || /stun grenade|flashbang/i.test(value)) return "weapon-throwable throwable-stun";
   if (/Decoy.*Grenade|ProjDecoy/i.test(code) || /decoy grenade/i.test(value)) return "weapon-throwable throwable-decoy";
@@ -956,7 +957,19 @@ function renderReplayWeaponIcon(event) {
 function replayWeaponIconUrl(weapon, weaponCode = "") {
   const code = String(weaponCode || "");
   const kind = replayWeaponIconKind(weapon, code);
-  if (kind.includes("weapon-throwable")) return "";
+  const throwableImages = {
+    "throwable-frag": "frag",
+    "throwable-bluezone": "bluezone",
+    "throwable-molotov": "molotov",
+    "throwable-incendiary": "molotov",
+    "throwable-sticky": "sticky",
+    "throwable-c4": "c4",
+    "throwable-cover-flare": "cover-flare",
+  };
+  if (kind.includes("weapon-throwable")) {
+    const image = Object.entries(throwableImages).find(([key]) => kind.split(" ").includes(key));
+    return image ? `/assets/throwable-silhouettes/${image[1]}.png` : "";
+  }
   if (!code || /^(none|unknown)$/i.test(code)) return "/assets/pubg-icons/Killfeed/Death.png";
   if (/WeapTurret_KillTruck_Main_C/i.test(code)) return "/assets/pubg-icons/Killfeed/Kill_Truck_Turret.png";
   const aliases = {
